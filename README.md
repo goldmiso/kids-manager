@@ -12,10 +12,11 @@ kids-manager/
 │       ├── app/api/hwpx         JSZip 기반 .hwpx 치환 (메모리 처리, 저장 0B)
 │       ├── app/api/ai           Gemini 무료(기본) / Groq / Ollama 라우터 (무상태)
 │       ├── app/api/ledger       쿠팡 주문 텍스트 해석 + 4대 장부 분류 (무상태)
+│       ├── app/api/social       인스타 지금 게시·연결 확인·자동 게시 설정 + 밤 9시 크론 (무상태)
 │       └── lib/supabase/tenantClient.ts   원별 Supabase 동적 클라이언트
 ├── apps/chrome-extension/       MV3 확장 — 라이선스 키 인증, 쿠팡 주문 → 원 DB 직접 저장
 ├── supabase/control_plane.sql   중앙 DB: daycare_licenses 1개 테이블만
-└── supabase/tenant_init.sql     각 원 DB: 업무 테이블 6개 + RLS + Storage
+└── supabase/tenant_init.sql     각 원 DB: 업무 테이블 6개 + 인스타 설정 + RLS + Storage
 ```
 
 ## 로컬 실행
@@ -33,7 +34,8 @@ Control Plane 환경변수(`CONTROL_PLANE_SUPABASE_URL`, `CONTROL_PLANE_SERVICE_
 ## 운영 세팅
 
 1. **중앙 DB**: 대표님 Supabase 프로젝트 → SQL Editor 에서 `supabase/control_plane.sql` 실행.
-2. **Vercel**: Root Directory = `apps/web`, 환경변수 `CONTROL_PLANE_SUPABASE_URL`, `CONTROL_PLANE_SERVICE_ROLE_KEY`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`.
+2. **Vercel**: Root Directory = `apps/web`, 환경변수 `CONTROL_PLANE_SUPABASE_URL`, `CONTROL_PLANE_SERVICE_ROLE_KEY`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`, `CRON_SECRET`(인스타 자동 게시용, 32자 이상 랜덤).
+   `apps/web/vercel.json` 의 크론이 매일 12:00 UTC(밤 9시 KST)에 `/api/social/cron` 을 호출합니다 (Hobby 플랜은 그 시각대 안에서 실행).
 3. **새 원 추가** (`/admin`):
    1. 원장님 명의 Supabase 무료 프로젝트 생성
    2. `/admin` 의 **tenant_init.sql 원클릭 복사** → 원 프로젝트 SQL Editor 에서 실행
@@ -62,9 +64,22 @@ Control Plane 환경변수(`CONTROL_PLANE_SUPABASE_URL`, `CONTROL_PLANE_SERVICE_
 - 재가져오기 시 `(order_id, item_name)` 중복은 건너뛰어 웹에서 수정한 분류가 보존됩니다.
 - 확장 없이도 `/{slug}/coupang` 에서 주문목록 화면 텍스트를 **붙여넣어** 같은 방식으로 가져올 수 있고, 월별·장부별 합계, CSV(엑셀), 인쇄를 지원합니다.
 
+## 카드뉴스 · 인스타 (Phase 3)
+
+- `/{slug}/social` › **새로 만들기**: 주제·대상·장수 입력 → 원장님 Gemini 무료 키로 AI 초안(표지 + 본문 2~9장, 캡션, 해시태그) → 직접 수정 → 1080×1080 미리보기 (원 로고·테마 색 적용).
+- **승인 흐름**: 교사는 *승인 대기*로만 저장 → 원장·원감이 **승인·예약** (DB 트리거가 강제: 교사는 승인·반려·승인된 글 수정/삭제 불가).
+  승인 시 브라우저가 카드를 JPEG 로 변환해 원 Supabase 의 **공개 버킷 `social-public`** 에 올립니다 (인스타가 이미지 URL 을 가져가야 하므로). 카드에 아동 사진·실명을 넣지 마세요.
+- **PNG 모두 받기**: 카드 PNG + 캡션을 zip 으로 내려받아 직접 올릴 수도 있습니다.
+- **인스타 설정** (원장·원감 전용): 프로페셔널 계정 ID + 장기 액세스 토큰(약 60일) 등록 → 연결 확인 → **자동 게시 켜기**.
+  토큰은 원 DB `social_settings` 에만 저장되고 RLS 로 원장·원감만 읽을 수 있습니다.
+- **밤 9시 자동 게시**: 크론이 활성 라이선스 원마다 `km_social_claim_due` RPC 를 호출해 예약 시각이 지난 승인 글을 *게시 중*으로 잡고(중복 게시 방지) 캐러셀로 게시 → `km_social_report` 로 *게시 완료/실패* 기록.
+  RPC 인증키는 `HMAC(CRON_SECRET, slug)` 로 서버에서만 계산하며, 원 DB 에는 그 SHA-256 해시만 저장됩니다 (중앙 DB 에 원별 비밀·글 저장 없음).
+- 다른 시각에 올리려면 승인·예약 목록의 **지금 게시** (원장 로그인 토큰으로 서버가 원 DB 에 접근, RLS 그대로 적용).
+- 기존 원은 최신 `tenant_init.sql` 을 한 번 더 실행해야 합니다 (멱등, 기존 데이터 유지). 이전 스키마면 화면에 안내가 나옵니다.
+
 ## 로드맵
 
 - Phase 1 ✅ 모노레포, Control/Data Plane SQL, /admin, 동적 테넌트 클라이언트, 6단계 온보딩, HWPX 생성기
 - Phase 2 ✅ 크롬 확장 + 쿠팡 4대 장부 (실제 쿠팡 화면으로 파서 검증 필요)
-- Phase 3 카드뉴스 PNG + 인스타 승인/예약
+- Phase 3 ✅ 카드뉴스 PNG/JPEG + 원장 승인 + 인스타 밤 9시 자동 게시 (실제 Meta 계정으로 게시 검증 필요)
 - Phase 4 Supabase/Google OAuth 연동 도우미, 영상 관찰 리포트

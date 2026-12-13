@@ -1,10 +1,11 @@
-// POST /api/ai  { slug, task: "observation" | "raw", provider?, apiKey?, model?, input }
+// POST /api/ai  { slug, task: "observation" | "card_news" | "raw", provider?, apiKey?, model?, input }
 // 원별 무료 AI 키(요청마다 전달)로 호출만 중계하고 어떤 기록도 남기지 않습니다.
 import { NextResponse, type NextRequest } from "next/server";
 import { requireActiveLicense, NO_STORE } from "@/lib/controlPlane/apiGuard";
 import { AI_PROVIDERS, type AiProvider } from "@/lib/license";
 import { AiError, generateText } from "@/lib/ai/router";
 import { OBSERVATION_SYSTEM, buildObservationPrompt } from "@/lib/ai/prompts";
+import { AUDIENCES, CARD_NEWS_SYSTEM, CardNewsParseError, buildCardNewsPrompt, parseCardNews, type Audience } from "@/lib/social/cardNews";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,11 +38,19 @@ export async function POST(req: NextRequest) {
     }
     prompt = buildObservationPrompt({ childName, keywords, className: str(input.className, 50), date: str(input.date, 20) });
     system = OBSERVATION_SYSTEM;
+  } else if (body.task === "card_news") {
+    const topic = str(input.topic, 200).trim();
+    if (!topic) {
+      return NextResponse.json({ ok: false, error: "카드뉴스 주제를 입력하세요." }, { status: 400, headers: NO_STORE });
+    }
+    const audience = (Object.keys(AUDIENCES) as Audience[]).find((a) => a === input.audience) ?? "all";
+    prompt = buildCardNewsPrompt({ topic, audience, slideCount: Number(input.slideCount) || 5, notes: str(input.notes, 500) });
+    system = CARD_NEWS_SYSTEM;
   } else if (body.task === "raw") {
     prompt = str(input.prompt);
     system = str(input.system) || undefined;
   } else {
-    return NextResponse.json({ ok: false, error: "task 는 observation | raw" }, { status: 400, headers: NO_STORE });
+    return NextResponse.json({ ok: false, error: "task 는 observation | card_news | raw" }, { status: 400, headers: NO_STORE });
   }
 
   try {
@@ -51,9 +60,16 @@ export async function POST(req: NextRequest) {
       system,
       apiKey: str(body.apiKey, 200) || undefined,
       model: str(body.model, 80) || undefined,
+      ...(body.task === "card_news" ? { json: true, temperature: 0.8 } : {}),
     });
+    if (body.task === "card_news") {
+      return NextResponse.json({ ok: true, ...r, cardNews: parseCardNews(r.text) }, { headers: NO_STORE });
+    }
     return NextResponse.json({ ok: true, ...r }, { headers: NO_STORE });
   } catch (e) {
+    if (e instanceof CardNewsParseError) {
+      return NextResponse.json({ ok: false, error: e.message }, { status: 502, headers: NO_STORE });
+    }
     if (e instanceof AiError) {
       return NextResponse.json({ ok: false, error: e.message }, { status: e.status, headers: NO_STORE });
     }

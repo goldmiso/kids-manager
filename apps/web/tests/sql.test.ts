@@ -86,16 +86,16 @@ describe("tenant_init.sql", () => {
     const t = await db.query<{ table_name: string }>(
       "select table_name from information_schema.tables where table_schema='public' order by 1");
     expect(t.rows.map((r) => r.table_name)).toEqual([
-      "content_queue", "daycare_profile", "doc_templates", "observation_logs", "purchase_records", "staff_members",
+      "content_queue", "daycare_profile", "doc_templates", "observation_logs", "purchase_records", "social_settings", "staff_members",
     ]);
-    const b = await db.query("select id, public from storage.buckets");
-    expect(b.rows).toEqual([{ id: "daycare-assets", public: false }]);
+    const b = await db.query("select id, public from storage.buckets order by id");
+    expect(b.rows).toEqual([{ id: "daycare-assets", public: false }, { id: "social-public", public: true }]);
   });
 
   it("비로그인(anon)은 업무 테이블 접근 불가, 설정 상태만 조회 가능", async () => {
     await expect(as(db, null, null, "select * from daycare_profile")).rejects.toThrow(/permission denied/);
     const s = await as(db, null, null, "select public.km_setup_state() as s");
-    expect(s.rows[0]).toEqual({ s: { schema_version: 1, director_claimed: false } });
+    expect(s.rows[0]).toEqual({ s: { schema_version: 2, director_claimed: false } });
   });
 
   it("원장 최초 등록 → 구성원만 읽기/쓰기, 외부인 차단", async () => {
@@ -143,5 +143,82 @@ describe("tenant_init.sql", () => {
     await expect(as(db, U1, "director@x.com",
       "insert into purchase_records (order_id, order_date, item_name, amount, ledger_category) values ('O2','2026-12-01','x',1,'toy')"))
       .rejects.toThrow(/check constraint/);
+  });
+
+  describe("[Phase 3] 카드뉴스 승인 · 인스타 자동 게시", () => {
+    const KEY = "server-derived-cron-key";
+    let postId: string;
+
+    it("교사는 대기(pending)로만 등록, 승인은 원장만", async () => {
+      await expect(as(db, U2, "teacher@x.com",
+        "insert into content_queue (content_type, title, approval_status) values ('card_news','몰래 승인','approved')"))
+        .rejects.toThrow(/only directors/);
+      const r = await as(db, U2, "teacher@x.com",
+        "insert into content_queue (content_type, title, caption, scheduled_at) values ('card_news','잠자리 독립','캡션', now() - interval '1 minute') returning id");
+      postId = (r.rows[0] as { id: string }).id;
+      await expect(as(db, U2, "teacher@x.com", "update content_queue set approval_status='approved' where id=$1", [postId]))
+        .rejects.toThrow(/only directors/);
+      await as(db, U2, "teacher@x.com", "update content_queue set title='잠자리 독립 3단계' where id=$1", [postId]);
+      await expect(as(db, U1, "director@x.com", "update content_queue set approval_status='done' where id=$1", [postId]))
+        .rejects.toThrow(/check constraint/);
+      await as(db, U1, "director@x.com",
+        "update content_queue set approval_status='approved', image_paths='[\"p/1.jpg\",\"p/2.jpg\"]' where id=$1", [postId]);
+      // 승인 후 교사는 수정·삭제 불가
+      await expect(as(db, U2, "teacher@x.com", "update content_queue set caption='변조' where id=$1", [postId]))
+        .rejects.toThrow(/only directors/);
+      await expect(as(db, U2, "teacher@x.com", "delete from content_queue where id=$1", [postId]))
+        .rejects.toThrow(/only directors/);
+    });
+
+    it("인스타 설정은 원장·원감만 읽기/쓰기", async () => {
+      const hash = (await db.query<{ h: string }>("select encode(sha256(convert_to($1,'UTF8')),'hex') as h", [KEY])).rows[0].h;
+      await as(db, U1, "director@x.com",
+        "insert into social_settings (id, ig_user_id, ig_access_token, auto_publish, cron_key_hash) values (1,'1784','IGTOKEN',true,$1)", [hash]);
+      expect((await as(db, U2, "teacher@x.com", "select * from social_settings")).rows).toHaveLength(0);
+      await expect(as(db, U2, "teacher@x.com", "insert into social_settings (id) values (1) on conflict (id) do update set ig_access_token='x'"))
+        .rejects.toThrow(/row-level security/);
+      await expect(as(db, null, null, "select * from social_settings")).rejects.toThrow(/permission denied/);
+    });
+
+    it("자동 게시 RPC: 키가 틀리면 null, 맞으면 기한 지난 승인 건만 1회 잡음", async () => {
+      expect((await as(db, null, null, "select public.km_social_claim_due('wrong') as r")).rows[0]).toEqual({ r: null });
+      // 미래 예약 건은 제외
+      await as(db, U1, "director@x.com",
+        "insert into content_queue (content_type, title, approval_status, scheduled_at) values ('card_news','내일 글','approved', now() + interval '1 day')");
+      const r = (await as(db, null, null, "select public.km_social_claim_due($1) as r", [KEY])).rows[0] as { r: { ig_user_id: string; ig_access_token: string; posts: Array<{ id: string; image_paths: string[] }> } };
+      expect(r.r.ig_user_id).toBe("1784");
+      expect(r.r.ig_access_token).toBe("IGTOKEN");
+      expect(r.r.posts.map((p) => p.id)).toEqual([postId]);
+      expect(r.r.posts[0].image_paths).toEqual(["p/1.jpg", "p/2.jpg"]);
+      // 두 번째 호출은 이미 publishing 이라 비어 있음 (중복 게시 방지)
+      const again = (await as(db, null, null, "select public.km_social_claim_due($1) as r", [KEY])).rows[0] as { r: { posts: unknown[] } };
+      expect(again.r.posts).toEqual([]);
+      // anon 이 km.system 우회 플래그를 남기지 않음
+      await expect(as(db, U2, "teacher@x.com", "update content_queue set approval_status='approved' where id=$1", [postId]))
+        .rejects.toThrow(/only directors/);
+    });
+
+    it("결과 기록: 키 검증 후 posted / failed", async () => {
+      expect((await as(db, null, null, "select public.km_social_report('wrong',$1,true,'m1',null) as ok", [postId])).rows[0]).toEqual({ ok: false });
+      expect((await as(db, null, null, "select public.km_social_report($1,$2,true,'IGMEDIA1',null) as ok", [KEY, postId])).rows[0]).toEqual({ ok: true });
+      const row = (await db.query<{ approval_status: string; ig_media_id: string; posted_at: string | null }>(
+        "select approval_status, ig_media_id, posted_at from content_queue where id=$1", [postId])).rows[0];
+      expect(row.approval_status).toBe("posted");
+      expect(row.ig_media_id).toBe("IGMEDIA1");
+      expect(row.posted_at).not.toBeNull();
+      // 이미 posted 인 건은 다시 바뀌지 않음
+      expect((await as(db, null, null, "select public.km_social_report($1,$2,false,null,'x') as ok", [KEY, postId])).rows[0]).toEqual({ ok: false });
+    });
+
+    it("자동 게시가 꺼져 있으면 아무것도 잡지 않음", async () => {
+      await as(db, U1, "director@x.com", "update social_settings set auto_publish=false");
+      expect((await as(db, null, null, "select public.km_social_claim_due($1) as r", [KEY])).rows[0]).toEqual({ r: null });
+    });
+
+    it("social-public 버킷 쓰기는 원장만", async () => {
+      await as(db, U1, "director@x.com", "insert into storage.objects (bucket_id, name) values ('social-public','p/1.jpg')");
+      await expect(as(db, U2, "teacher@x.com", "insert into storage.objects (bucket_id, name) values ('social-public','p/evil.jpg')"))
+        .rejects.toThrow(/row-level security/);
+    });
   });
 });
