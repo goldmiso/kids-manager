@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "kids-manager 쿠팡 장부 연동",
+  "short_name": "kids-manager",
+  "version": "0.2.0",
+  "description": "쿠팡 주문목록을 어린이집 4대 장부(급간식·비품·교구·도서)로 분류해 우리 원 데이터베이스에 바로 저장합니다.",
+  "action": { "default_popup": "popup.html", "default_title": "kids-manager 장부 연동" },
+  "permissions": ["storage", "activeTab", "scripting"],
+  "host_permissions": [
+    "https://kids-manager.vercel.app/*",
+    "http://localhost:3000/*",
+    "https://*.supabase.co/*"
+  ],
+  "optional_host_permissions": ["https://*/*"],
+  "minimum_chrome_version": "110"
+}

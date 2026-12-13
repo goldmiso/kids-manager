@@ -9,6 +9,7 @@ export interface AiRequest {
   apiKey?: string; // 원장님 키 (요청마다 전달, 서버 저장 없음)
   model?: string;
   temperature?: number;
+  json?: boolean; // JSON 응답 강제 (분류 등)
 }
 
 export interface AiResult {
@@ -67,7 +68,7 @@ export async function generateText(req: AiRequest, fetchImpl: FetchLike = fetch)
         body: JSON.stringify({
           ...(req.system ? { systemInstruction: { parts: [{ text: req.system }] } } : {}),
           contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { temperature },
+          generationConfig: { temperature, ...(req.json ? { responseMimeType: "application/json" } : {}) },
         }),
       },
     );
@@ -97,6 +98,7 @@ export async function generateText(req: AiRequest, fetchImpl: FetchLike = fetch)
       body: JSON.stringify({
         model,
         temperature,
+        ...(req.json ? { response_format: { type: "json_object" } } : {}),
         messages: [
           ...(req.system ? [{ role: "system", content: req.system }] : []),
           { role: "user", content: prompt },
@@ -121,6 +123,7 @@ export async function generateText(req: AiRequest, fetchImpl: FetchLike = fetch)
         body: JSON.stringify({
           model,
           stream: false,
+          ...(req.json ? { format: "json" } : {}),
           options: { temperature },
           messages: [
             ...(req.system ? [{ role: "system", content: req.system }] : []),

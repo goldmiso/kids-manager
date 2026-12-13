@@ -75,3 +75,14 @@ th { color: var(--muted); font-weight: 600; font-size: .8rem; }
 .tile .t { font-weight: 700; margin-bottom: 4px; }
 .banner-dev { background: #fff4d6; color: #7a5500; padding: 6px 20px; font-size: .84rem; }
 pre.sql { max-height: 260px; overflow: auto; background: #10141c; color: #d6e2ff; padding: 12px; border-radius: 10px; }
+.tile-btn { text-align: left; font: inherit; cursor: pointer; color: var(--ink); }
+.tile-btn.on { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
+.print-only { display: none; }
+@media print {
+  .no-print, .topbar, .banner-dev { display: none !important; }
+  .print-only { display: block; }
+  span.print-only { display: inline; }
+  body { background: #fff; }
+  .card { border: none; padding: 0; }
+  .container { padding: 0; max-width: none; }
+}

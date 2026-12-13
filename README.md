@@ -11,7 +11,9 @@ kids-manager/
 │       ├── app/api/license      라이선스 검증 → 원 Supabase URL/anon key 반환
 │       ├── app/api/hwpx         JSZip 기반 .hwpx 치환 (메모리 처리, 저장 0B)
 │       ├── app/api/ai           Gemini 무료(기본) / Groq / Ollama 라우터 (무상태)
+│       ├── app/api/ledger       쿠팡 주문 텍스트 해석 + 4대 장부 분류 (무상태)
 │       └── lib/supabase/tenantClient.ts   원별 Supabase 동적 클라이언트
+├── apps/chrome-extension/       MV3 확장 — 라이선스 키 인증, 쿠팡 주문 → 원 DB 직접 저장
 ├── supabase/control_plane.sql   중앙 DB: daycare_licenses 1개 테이블만
 └── supabase/tenant_init.sql     각 원 DB: 업무 테이블 6개 + RLS + Storage
 ```
@@ -50,9 +52,19 @@ Control Plane 환경변수(`CONTROL_PLANE_SUPABASE_URL`, `CONTROL_PLANE_SERVICE_
 
 한글에서 원 양식을 열고 채울 자리에 `{{아동명}}`, `{{관찰내용}}` 처럼 이중 중괄호로 입력 → **.hwpx** 로 저장 → 온보딩 5단계에서 등록. 직인 자리에는 임의의 그림을 넣어 두면 생성 시 원 직인으로 교체됩니다. 샘플: `GET /api/hwpx/sample`.
 
+## 쿠팡 4대 장부 (Phase 2)
+
+- **크롬 확장 설치**: chrome://extensions → 개발자 모드 → "압축해제된 확장 프로그램 로드" → `apps/chrome-extension` 폴더.
+  처음 실행 시 라이선스 키(KM-…)와 앱 주소 입력 → 원 계정 로그인. 커스텀 도메인이면 그 주소 권한을 팝업이 요청합니다.
+- **사용**: 쿠팡 › 마이쿠팡 › 주문목록 탭에서 확장 아이콘 → "현재 페이지 주문 가져오기" → 분류 확인 → "우리 원 DB에 저장".
+- 확장은 사용자가 누를 때만 현재 탭에 주입되며(상시 콘텐츠 스크립트 없음), 주문 카드의 보이는 텍스트만 `/api/ledger/extract` 로 보내 해석·분류 후 결과를 **원 Supabase 에 직접** 저장합니다. 서버는 아무것도 저장하지 않습니다.
+- 분류: 키워드 규칙 우선(무료·즉시) → 애매한 품목만 원장님 Gemini 키로 AI 분류 → AI 실패 시 키워드 추정 유지.
+- 재가져오기 시 `(order_id, item_name)` 중복은 건너뛰어 웹에서 수정한 분류가 보존됩니다.
+- 확장 없이도 `/{slug}/coupang` 에서 주문목록 화면 텍스트를 **붙여넣어** 같은 방식으로 가져올 수 있고, 월별·장부별 합계, CSV(엑셀), 인쇄를 지원합니다.
+
 ## 로드맵
 
 - Phase 1 ✅ 모노레포, Control/Data Plane SQL, /admin, 동적 테넌트 클라이언트, 6단계 온보딩, HWPX 생성기
-- Phase 2 크롬 확장(`/api/license?key=` 이미 제공) + 쿠팡 4대 장부
+- Phase 2 ✅ 크롬 확장 + 쿠팡 4대 장부 (실제 쿠팡 화면으로 파서 검증 필요)
 - Phase 3 카드뉴스 PNG + 인스타 승인/예약
 - Phase 4 Supabase/Google OAuth 연동 도우미, 영상 관찰 리포트

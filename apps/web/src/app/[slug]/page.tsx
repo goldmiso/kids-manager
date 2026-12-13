@@ -18,7 +18,7 @@ export default function TenantHome() {
       <div className="grid cols-2">
         <Link className="tile" href={`${base}/onboarding`}><div className="t">초기 세팅 (6단계)</div><div className="small muted">기본정보·로고·직인·교사·양식·AI</div></Link>
         <Link className="tile" href={`${base}/docs`}><div className="t">관찰일지 HWPX</div><div className="small muted">키워드 → AI 초안 → 원 양식 .hwpx 다운로드</div></Link>
-        <Link className="tile" href={`${base}/coupang`}><div className="t">쿠팡 4대 장부</div><div className="small muted">Phase 2 예정</div></Link>
+        <Link className="tile" href={`${base}/coupang`}><div className="t">쿠팡 4대 장부</div><div className="small muted">주문 가져오기 → 급간식·비품·교구·도서 자동 분류 → CSV·인쇄</div></Link>
         <Link className="tile" href={`${base}/social`}><div className="t">카드뉴스·인스타</div><div className="small muted">Phase 3 예정</div></Link>
       </div>
     </AuthGate>
