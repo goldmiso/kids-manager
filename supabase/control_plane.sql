@@ -25,6 +25,18 @@ create table if not exists public.daycare_licenses (
   constraint daycare_licenses_slug_format check (slug ~ '^[a-z0-9][a-z0-9-]{1,39}$')
 );
 
+-- [Phase 4] 월 과금 관리 (원 단위 계약 정보만 — 원의 업무·개인정보 아님)
+alter table public.daycare_licenses add column if not exists monthly_fee int default 0;
+alter table public.daycare_licenses add column if not exists last_paid_at date;
+alter table public.daycare_licenses add column if not exists billing_memo text;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'daycare_licenses_monthly_fee_check') then
+    alter table public.daycare_licenses add constraint daycare_licenses_monthly_fee_check check (monthly_fee >= 0);
+  end if;
+end
+$$;
+
 -- 브라우저(anon key)에서는 절대 읽을 수 없도록 RLS를 켜고 정책을 만들지 않습니다.
 alter table public.daycare_licenses enable row level security;
 revoke all on table public.daycare_licenses from anon, authenticated;

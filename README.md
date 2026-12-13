@@ -36,7 +36,15 @@ Control Plane 환경변수(`CONTROL_PLANE_SUPABASE_URL`, `CONTROL_PLANE_SERVICE_
 1. **중앙 DB**: 대표님 Supabase 프로젝트 → SQL Editor 에서 `supabase/control_plane.sql` 실행.
 2. **Vercel**: Root Directory = `apps/web`, 환경변수 `CONTROL_PLANE_SUPABASE_URL`, `CONTROL_PLANE_SERVICE_ROLE_KEY`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`, `CRON_SECRET`(인스타 자동 게시용, 32자 이상 랜덤).
    `apps/web/vercel.json` 의 크론이 매일 12:00 UTC(밤 9시 KST)에 `/api/social/cron` 을 호출합니다 (Hobby 플랜은 그 시각대 안에서 실행).
-3. **새 원 추가** (`/admin`):
+3. **새 원 추가 — 원클릭** (`/admin` › **원클릭 새 원 세팅**, 원당 약 3분):
+   1. 원장님 구글 계정으로 Supabase 가입 → Account › Access Tokens 에서 토큰(`sbp_…`) 발급
+   2. 토큰·원 이름·slug·원장 이메일·월 요금 입력 → **세팅 시작**
+      → 원장님 계정에 서울 리전 프로젝트 생성 → 준비 대기 → `tenant_init.sql` 실행 → 원장 이메일 사전 등록
+      → 로그인 메일 주소(site URL) 설정 → 공개(anon) 키 자동 조회 → 라이선스 등록 → 연결 확인
+   3. 화면의 **안내문 복사** → 원장님께 전달. 원장님은 등록된 이메일로 가입하면 바로 원장으로 연결됩니다.
+   4. 토큰은 저장되지 않습니다. 세팅 후 원장님 계정에서 토큰을 삭제하세요. (DB 비밀번호는 완료 화면에서 한 번만 표시)
+   - Supabase 무료 플랜은 계정당 활성 프로젝트 2개까지입니다.
+4. **새 원 추가 — 직접** (`/admin` › 직접 등록):
    1. 원장님 명의 Supabase 무료 프로젝트 생성
    2. `/admin` 의 **tenant_init.sql 원클릭 복사** → 원 프로젝트 SQL Editor 에서 실행
    3. 원 프로젝트의 Project URL + **anon(public) key** 로 "새 원 추가" → **연결 테스트**
@@ -77,9 +85,18 @@ Control Plane 환경변수(`CONTROL_PLANE_SUPABASE_URL`, `CONTROL_PLANE_SERVICE_
 - 다른 시각에 올리려면 승인·예약 목록의 **지금 게시** (원장 로그인 토큰으로 서버가 원 DB 에 접근, RLS 그대로 적용).
 - 기존 원은 최신 `tenant_init.sql` 을 한 번 더 실행해야 합니다 (멱등, 기존 데이터 유지). 이전 스키마면 화면에 안내가 나옵니다.
 
+## 월 과금 관리 · 원 DB 점검 (Phase 4)
+
+- 라이선스마다 **월 요금 · 마지막 입금일 · 과금 메모**. 상단에 예상 월 매출, 7일 내 만료, 만료(입금 확인 필요) 목록.
+- **입금 확인**: 받은 개월 수만큼 만료일 연장 + 입금일 기록 + 정지 상태면 활성화.
+- **전체 DB 점검**: 모든 원의 DB 버전과 원장 가입 여부를 확인. 구버전이면 **DB 업데이트** (원장님 토큰으로 최신 `tenant_init.sql` 실행, 기존 데이터 유지).
+- 이미 운영 중인 중앙 DB 는 `supabase/control_plane.sql` 을 한 번 더 실행해 과금 컬럼을 추가하세요 (멱등).
+- 보안 보강: 원장 이메일이 사전 등록된 원은 그 이메일로 가입한 사람만 원장이 됩니다 (주소를 먼저 안 사람이 원장 자리를 가로챌 수 없음).
+
 ## 로드맵
 
 - Phase 1 ✅ 모노레포, Control/Data Plane SQL, /admin, 동적 테넌트 클라이언트, 6단계 온보딩, HWPX 생성기
 - Phase 2 ✅ 크롬 확장 + 쿠팡 4대 장부 (실제 쿠팡 화면으로 파서 검증 필요)
 - Phase 3 ✅ 카드뉴스 PNG/JPEG + 원장 승인 + 인스타 밤 9시 자동 게시 (실제 Meta 계정으로 게시 검증 필요)
-- Phase 4 Supabase/Google OAuth 연동 도우미, 영상 관찰 리포트
+- Phase 4 ✅ 원클릭 원 DB 세팅 마법사(토큰 방식) + 월 과금 관리 + 원 DB 점검·업데이트 (실제 Supabase 계정으로 검증 필요)
+- 보류: Supabase OAuth 로그인 방식, 영상 관찰 자동 리포트 (스펙 확정 후)

@@ -67,6 +67,11 @@ describe("control_plane.sql", () => {
       values ('Bad Slug','x','KM-X','https://a','k')`)).rejects.toThrow(/slug_format/);
     await expect(db.query("update daycare_licenses set status='deleted'")).rejects.toThrow();
 
+    await db.query("update daycare_licenses set monthly_fee=30000, last_paid_at='2026-12-01', billing_memo='12월 입금'");
+    await expect(db.query("update daycare_licenses set monthly_fee=-1")).rejects.toThrow(/monthly_fee/);
+    const fee = await db.query("select monthly_fee from daycare_licenses");
+    expect(fee.rows[0]).toEqual({ monthly_fee: 30000 });
+
     await expect(as(db, null, null, "select * from daycare_licenses")).rejects.toThrow(/permission denied/);
     await expect(as(db, U1, "a@b.c", "select * from daycare_licenses")).rejects.toThrow(/permission denied/);
   });
@@ -95,7 +100,7 @@ describe("tenant_init.sql", () => {
   it("비로그인(anon)은 업무 테이블 접근 불가, 설정 상태만 조회 가능", async () => {
     await expect(as(db, null, null, "select * from daycare_profile")).rejects.toThrow(/permission denied/);
     const s = await as(db, null, null, "select public.km_setup_state() as s");
-    expect(s.rows[0]).toEqual({ s: { schema_version: 2, director_claimed: false } });
+    expect(s.rows[0]).toEqual({ s: { schema_version: 3, director_claimed: false, director_linked: false } });
   });
 
   it("원장 최초 등록 → 구성원만 읽기/쓰기, 외부인 차단", async () => {
@@ -220,5 +225,28 @@ describe("tenant_init.sql", () => {
       await expect(as(db, U2, "teacher@x.com", "insert into storage.objects (bucket_id, name) values ('social-public','p/evil.jpg')"))
         .rejects.toThrow(/row-level security/);
     });
+  });
+});
+
+describe("tenant_init.sql · 설치 마법사의 원장 사전 등록", () => {
+  it("사전 등록된 원장 이메일로 가입한 사람만 원장으로 연결, 다른 사람은 원장 선점 불가", async () => {
+    const db = new PGlite();
+    await db.exec(SUPABASE_STUB);
+    await db.exec(TENANT);
+    await db.query("insert into auth.users values ($1,'director@x.com'),($2,'teacher@x.com'),($3,'outsider@x.com')", [U1, U2, U3]);
+    // 마법사가 관리 API 로 실행하는 것과 같은 SQL (소유자 권한)
+    await db.query("insert into staff_members (name, role, email) values ('김원장','director','director@x.com')");
+
+    expect((await as(db, null, null, "select public.km_setup_state() as s")).rows[0])
+      .toEqual({ s: { schema_version: 3, director_claimed: true, director_linked: false } });
+    // 주소를 먼저 알게 된 외부인이 원장 자리를 가로챌 수 없음
+    await expect(as(db, U3, "outsider@x.com", "select public.km_claim_director('해커')")).rejects.toThrow(/already claimed/);
+    expect((await as(db, U3, "outsider@x.com", "select public.km_link_my_staff() as id")).rows[0]).toEqual({ id: null });
+
+    const link = await as(db, U1, "Director@X.com", "select public.km_link_my_staff() as id");
+    expect((link.rows[0] as { id: string | null }).id).not.toBeNull();
+    expect((await as(db, U1, "director@x.com", "select public.km_is_director() as d")).rows[0]).toEqual({ d: true });
+    expect((await as(db, null, null, "select public.km_setup_state() as s")).rows[0])
+      .toEqual({ s: { schema_version: 3, director_claimed: true, director_linked: true } });
   });
 });

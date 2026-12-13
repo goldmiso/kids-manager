@@ -17,6 +17,10 @@ export interface DaycareLicense {
   tenant_supabase_anon_key: string;
   tenant_ai_provider: AiProvider;
   created_at: string;
+  // [Phase 4] 월 과금 관리 (브라우저/원에는 내려보내지 않음)
+  monthly_fee?: number | null;
+  last_paid_at?: string | null; // YYYY-MM-DD
+  billing_memo?: string | null;
 }
 
 export type LicenseDenyReason = "not_found" | "suspended" | "expired";

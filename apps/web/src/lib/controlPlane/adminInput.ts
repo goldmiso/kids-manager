@@ -57,6 +57,20 @@ export function parseLicensePatch(body: Body, requireAll: boolean): { value?: Li
     if (!AI_PROVIDERS.includes(v as AiProvider)) return { error: "AI 제공자 값이 올바르지 않습니다." };
     out.tenant_ai_provider = v as AiProvider;
   }
+  // 과금 필드는 생성 시에도 선택 항목
+  if ("monthly_fee" in body) {
+    const raw = typeof body.monthly_fee === "number" ? body.monthly_fee : Number(s(body.monthly_fee).replace(/[,원\s]/g, "") || 0);
+    if (!Number.isInteger(raw) || raw < 0 || raw > 100_000_000) return { error: "월 요금은 0 이상의 정수(원)여야 합니다." };
+    out.monthly_fee = raw;
+  }
+  if ("last_paid_at" in body) {
+    const v = s(body.last_paid_at);
+    if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return { error: "입금일은 YYYY-MM-DD 형식이어야 합니다." };
+    out.last_paid_at = v || null;
+  }
+  if ("billing_memo" in body) {
+    out.billing_memo = s(body.billing_memo).slice(0, 500) || null;
+  }
   return { value: out };
 }
 

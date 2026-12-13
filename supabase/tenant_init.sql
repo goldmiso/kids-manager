@@ -8,8 +8,9 @@
 -- 접근 통제:
 --   - 브라우저는 이 원의 anon key로 접속하지만, 모든 테이블은 RLS로 보호됩니다.
 --   - staff_members.user_id 로 연결된 로그인 사용자(= 이 원 구성원)만 읽기/쓰기 가능.
---   - 최초 1명은 km_claim_director() 로 원장 등록, 이후 교사는 원장이 등록한
---     이메일로 가입 → km_link_my_staff() 로 자동 연결됩니다.
+--   - 원장은 설치 마법사가 이메일로 사전 등록 → 그 이메일로 가입하면 자동 연결.
+--     (사전 등록이 없으면 최초 1명이 km_claim_director() 로 원장 등록)
+--   - 교사는 원장이 등록한 이메일로 가입 → km_link_my_staff() 로 자동 연결됩니다.
 --   - 원장 계정 생성 후 Supabase > Authentication > Sign In / Providers 에서
 --     "Allow new users to sign up" 을 꺼 두는 것을 권장합니다.
 -- =====================================================================
@@ -162,8 +163,9 @@ begin
   if auth.uid() is null then
     raise exception 'login required';
   end if;
-  -- 이미 계정이 연결된 구성원이 있으면 원장 자가등록 불가
-  if exists (select 1 from public.staff_members where user_id is not null) then
+  -- 이미 계정이 연결된 구성원이 있거나, 원장이 이메일로 사전 등록돼 있으면 자가등록 불가
+  -- (사전 등록된 원장은 그 이메일로 가입하면 km_link_my_staff 로 자동 연결됩니다)
+  if exists (select 1 from public.staff_members where user_id is not null or role = 'director') then
     raise exception 'director already claimed';
   end if;
   insert into public.staff_members (user_id, name, role, email)
@@ -215,8 +217,13 @@ security definer
 set search_path = public
 as $$
   select jsonb_build_object(
-    'schema_version', 2,
-    'director_claimed', exists (select 1 from public.staff_members where user_id is not null)
+    'schema_version', 3,
+    'director_claimed', exists (
+      select 1 from public.staff_members where user_id is not null or role = 'director'
+    ),
+    'director_linked', exists (
+      select 1 from public.staff_members where user_id is not null and role = 'director'
+    )
   );
 $$;
 
