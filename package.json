@@ -1,0 +1,14 @@
+{
+  "name": "kids-manager",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @kids-manager/web",
+    "build": "npm run build -w @kids-manager/web",
+    "start": "npm run start -w @kids-manager/web",
+    "test": "npm run test -w @kids-manager/web",
+    "typecheck": "npm run typecheck -w @kids-manager/web"
+  }
+}

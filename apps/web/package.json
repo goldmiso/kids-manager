@@ -1,0 +1,31 @@
+{
+  "name": "@kids-manager/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "sync-sql": "node scripts/sync-sql.mjs",
+    "predev": "npm run sync-sql",
+    "dev": "next dev -p 3000",
+    "prebuild": "npm run sync-sql",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "test": "npm run sync-sql && vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "jszip": "^3.10.2",
+    "next": "^15.5.29",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "fast-xml-parser": "^5.12.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

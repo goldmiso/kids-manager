@@ -1,0 +1,64 @@
+// POST /api/ai  { slug, task: "observation" | "raw", provider?, apiKey?, model?, input }
+// 원별 무료 AI 키(요청마다 전달)로 호출만 중계하고 어떤 기록도 남기지 않습니다.
+import { NextResponse, type NextRequest } from "next/server";
+import { requireActiveLicense, NO_STORE } from "@/lib/controlPlane/apiGuard";
+import { AI_PROVIDERS, type AiProvider } from "@/lib/license";
+import { AiError, generateText } from "@/lib/ai/router";
+import { OBSERVATION_SYSTEM, buildObservationPrompt } from "@/lib/ai/prompts";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+export async function POST(req: NextRequest) {
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ ok: false, error: "JSON 본문이 필요합니다." }, { status: 400, headers: NO_STORE });
+  }
+  const gate = await requireActiveLicense(typeof body.slug === "string" ? body.slug : null);
+  if ("response" in gate) return gate.response;
+
+  const provider = (typeof body.provider === "string" ? body.provider : gate.license.tenant_ai_provider) as AiProvider;
+  if (!AI_PROVIDERS.includes(provider)) {
+    return NextResponse.json({ ok: false, error: "provider 는 gemini_free | groq | ollama" }, { status: 400, headers: NO_STORE });
+  }
+  const input = (body.input ?? {}) as Record<string, unknown>;
+  const str = (v: unknown, max = 4000) => (typeof v === "string" ? v.slice(0, max) : "");
+
+  let prompt: string;
+  let system: string | undefined;
+  if (body.task === "observation") {
+    const childName = str(input.childName, 50);
+    const keywords = str(input.keywords, 2000);
+    if (!childName || !keywords) {
+      return NextResponse.json({ ok: false, error: "아동 이름과 키워드를 입력하세요." }, { status: 400, headers: NO_STORE });
+    }
+    prompt = buildObservationPrompt({ childName, keywords, className: str(input.className, 50), date: str(input.date, 20) });
+    system = OBSERVATION_SYSTEM;
+  } else if (body.task === "raw") {
+    prompt = str(input.prompt);
+    system = str(input.system) || undefined;
+  } else {
+    return NextResponse.json({ ok: false, error: "task 는 observation | raw" }, { status: 400, headers: NO_STORE });
+  }
+
+  try {
+    const r = await generateText({
+      provider,
+      prompt,
+      system,
+      apiKey: str(body.apiKey, 200) || undefined,
+      model: str(body.model, 80) || undefined,
+    });
+    return NextResponse.json({ ok: true, ...r }, { headers: NO_STORE });
+  } catch (e) {
+    if (e instanceof AiError) {
+      return NextResponse.json({ ok: false, error: e.message }, { status: e.status, headers: NO_STORE });
+    }
+    const msg = e instanceof Error && e.name === "TimeoutError" ? "AI 응답 시간이 초과되었습니다." : "AI 호출 중 오류가 발생했습니다.";
+    console.error("[api/ai]", e);
+    return NextResponse.json({ ok: false, error: msg }, { status: 502, headers: NO_STORE });
+  }
+}
