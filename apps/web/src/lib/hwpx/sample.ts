@@ -88,7 +88,33 @@ export async function buildSampleHwpx(): Promise<Uint8Array> {
     para(3, [["[관찰 내용]", true]]) +
     para(4, [["{{관찰내용}}"]]) +
     `</hs:sec>`;
+  return packHwpx(
+    "관찰일지 샘플",
+    section,
+    "{{원명}} 영유아 관찰일지\r\n반: {{반명}}    아동: {{아동명}}\r\n관찰일: {{관찰일}}    담임교사: {{교사명}}\r\n[관찰 내용]\r\n{{관찰내용}}\r\n",
+  );
+}
 
+export const SAMPLE_LEDGER_ROWS = 15;
+
+/** 4대 장부 샘플 양식: 행마다 {{번호N}} {{구입일N}} {{품명N}} {{수량N}} {{단가N}} {{금액N}} (실제 원 양식은 한글 표에 같은 이름으로 입력) */
+export async function buildSampleLedgerHwpx(rowCount = SAMPLE_LEDGER_ROWS): Promise<Uint8Array> {
+  const lines: string[] = [];
+  let id = 0;
+  let section = `${XML_DECL}<hs:sec ${NS}>` + para(id++, [["{{원명}} {{장부명}} 대장 ({{기간}})", true]], true);
+  section += para(id++, [["번호 | 구입일 | 품명 | 수량 | 단가 | 금액 | 구입처", true]]);
+  for (let i = 1; i <= rowCount; i++) {
+    const line = `{{번호${i}}} | {{구입일${i}}} | {{품명${i}}} | {{수량${i}}} | {{단가${i}}} | {{금액${i}}} | {{구입처${i}}}`;
+    section += para(id++, [[line]]);
+    lines.push(line);
+  }
+  section += para(id++, [["이 쪽 합계: {{쪽합계}}원    총 {{건수}}건 합계: {{합계}}원    ({{쪽}}/{{총쪽}}쪽)"]]);
+  section += para(id++, [["작성일: {{작성일}}    원장: {{원장명}} (인)"]]);
+  section += `</hs:sec>`;
+  return packHwpx("장부 샘플", section, ["{{원명}} {{장부명}} 대장 ({{기간}})", ...lines, "합계: {{합계}}원"].join("\r\n") + "\r\n");
+}
+
+async function packHwpx(title: string, section: string, prvText: string): Promise<Uint8Array> {
   const zip = new JSZip();
   zip.file("mimetype", HWPX_MIMETYPE, { compression: "STORE" });
   zip.file(
@@ -106,7 +132,7 @@ export async function buildSampleHwpx(): Promise<Uint8Array> {
   zip.file(
     "Contents/content.hpf",
     `${XML_DECL}<opf:package xmlns:opf="http://www.idpf.org/2007/opf/" version="" unique-identifier="" id="">` +
-      `<opf:metadata><opf:title>관찰일지 샘플</opf:title><opf:language>ko</opf:language></opf:metadata>` +
+      `<opf:metadata><opf:title>${escapeXml(title)}</opf:title><opf:language>ko</opf:language></opf:metadata>` +
       `<opf:manifest><opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>` +
       `<opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/>` +
       `<opf:item id="settings" href="settings.xml" media-type="application/xml"/></opf:manifest>` +
@@ -118,9 +144,6 @@ export async function buildSampleHwpx(): Promise<Uint8Array> {
     "settings.xml",
     `${XML_DECL}<ha:HWPApplicationSetting xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0"><ha:CaretPosition listIDRef="0" paraIDRef="0" pos="0"/></ha:HWPApplicationSetting>`,
   );
-  zip.file(
-    "Preview/PrvText.txt",
-    "{{원명}} 영유아 관찰일지\r\n반: {{반명}}    아동: {{아동명}}\r\n관찰일: {{관찰일}}    담임교사: {{교사명}}\r\n[관찰 내용]\r\n{{관찰내용}}\r\n",
-  );
+  zip.file("Preview/PrvText.txt", prvText);
   return zip.generateAsync({ type: "uint8array", compression: "DEFLATE", mimeType: HWPX_MIMETYPE });
 }

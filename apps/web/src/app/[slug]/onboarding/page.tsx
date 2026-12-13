@@ -366,7 +366,12 @@ function StepTemplates({ setMsg, next }: StepProps) {
       <p className="small muted">
         한글에서 원 고유 양식을 열고, 자동으로 채울 자리에 <code>{"{{아동명}}"}</code> 처럼 이중 중괄호로 입력한 뒤 <b>.hwpx</b> 로 저장해 올리세요.
         직인 자리에는 아무 그림이나 넣어 두면 HWPX 생성 시 원 직인으로 교체할 수 있습니다.{" "}
-        <a href="/api/hwpx/sample">샘플 양식 받기</a>
+        <a href="/api/hwpx/sample">관찰일지 샘플</a> · <a href="/api/hwpx/sample?type=ledger">장부 샘플</a>
+      </p>
+      <p className="small muted">
+        <b>장부 양식</b>(급간식비·비품·교구·도서): 표의 각 행에 <code>{"{{번호1}} {{구입일1}} {{품명1}} {{수량1}} {{단가1}} {{금액1}} {{구입처1}}"}</code>,
+        다음 행은 <code>{"{{품명2}}"}</code> … 처럼 번호를 붙이세요. 머리·꼬리에는 <code>{"{{원명}} {{장부명}} {{기간}} {{합계}} {{쪽합계}} {{쪽}}/{{총쪽}} {{작성일}} {{원장명}}"}</code> 을 쓸 수 있고,
+        품목이 행 수보다 많으면 쪽을 나눠 여러 파일로 만듭니다 (쿠팡 장부 화면 › 장부 HWPX).
       </p>
       <div className="grid cols-3">
         <div className="field">

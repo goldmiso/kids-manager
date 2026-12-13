@@ -5,8 +5,10 @@ import AuthGate from "@/components/AuthGate";
 import { useTenant } from "@/components/TenantProvider";
 import { LEDGER_CATEGORIES, LEDGER_LABEL, MAIN_LEDGERS, type LedgerCategory } from "@/lib/ledger/categories";
 import { ledgerToCsv, monthRange } from "@/lib/ledger/export";
-import { downloadBlob } from "@/lib/hwpx/client";
+import { downloadBlob, fillTemplate, inspectTemplate } from "@/lib/hwpx/client";
 import { todayKst } from "@/lib/license";
+import { LEDGER_DOC_TYPE, LedgerTemplateError, buildLedgerPages, type MainLedger } from "@/lib/ledger/ledgerHwpx";
+import { TENANT_BUCKET } from "@/lib/supabase/tenantClient";
 
 interface PurchaseRecord {
   id: string;
@@ -94,6 +96,70 @@ function Ledger() {
     setBusy(false);
   }
 
+  async function exportXlsx(cat: LedgerCategory | "all") {
+    const name = t.profile?.name ?? t.info.daycareName;
+    const list = cat === "all" ? rows : rows.filter((r) => (r.ledger_category ?? "other") === cat);
+    const { buildXlsx, ledgerWorkbook } = await import("@/lib/ledger/xlsx"); // 누를 때만 로드 (JSZip 포함)
+    const data = await buildXlsx(ledgerWorkbook(list, `${name} ${month}`, cat === "all" ? undefined : cat));
+    const label = cat === "all" ? "전체" : LEDGER_LABEL[cat];
+    downloadBlob(new Blob([data as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${name}_${month}_${label}장부.xlsx`);
+  }
+
+  /** 원 HWPX 장부 양식(온보딩 5단계)으로 장부 생성 — 행이 넘치면 쪽을 나눠 zip */
+  async function exportHwpx(cat: LedgerCategory | "all") {
+    const targets = (cat === "all" ? MAIN_LEDGERS : [cat]).filter((c): c is MainLedger => c !== "other");
+    if (!targets.length) return setMsg({ kind: "info", text: "기타 품목은 장부 양식이 없습니다. 장부를 선택하세요." });
+    setBusy(true);
+    setMsg({ kind: "info", text: "원 양식으로 장부를 만드는 중…" });
+    try {
+      const tpl = await t.client.from("doc_templates").select("doc_type,title,file_url,created_at")
+        .in("doc_type", targets.map((c) => LEDGER_DOC_TYPE[c])).order("created_at", { ascending: false });
+      if (tpl.error) throw tpl.error;
+      const daycare = t.profile?.name ?? t.info.daycareName;
+      let seal: Blob | null = null;
+      if (t.profile?.seal_url) seal = (await t.client.storage.from(TENANT_BUCKET).download(t.profile.seal_url)).data ?? null;
+
+      const files: Array<{ name: string; blob: Blob }> = [];
+      const skipped: string[] = [];
+      for (const c of targets) {
+        const list = rows.filter((r) => (r.ledger_category ?? "other") === c);
+        const row = (tpl.data as Array<{ doc_type: string; title: string; file_url: string }>).find((x) => x.doc_type === LEDGER_DOC_TYPE[c]);
+        if (!row) { skipped.push(`${LEDGER_LABEL[c]}(양식 없음)`); continue; }
+        if (!list.length && cat === "all") { skipped.push(`${LEDGER_LABEL[c]}(품목 없음)`); continue; }
+        const dl = await t.client.storage.from(TENANT_BUCKET).download(row.file_url);
+        if (dl.error || !dl.data) throw new Error(`${LEDGER_LABEL[c]} 양식을 불러오지 못했습니다.`);
+        const ins = await inspectTemplate(t.info.slug, dl.data);
+        const pages = buildLedgerPages(list, {
+          daycareName: daycare, directorName: t.profile?.director_name ?? "", category: c, period: month, today: todayKst(),
+        }, ins.placeholders);
+        for (let i = 0; i < pages.length; i++) {
+          const filename = `${daycare}_${month}_${LEDGER_LABEL[c]}장부${pages.length > 1 ? `_${i + 1}쪽` : ""}.hwpx`;
+          const r = await fillTemplate({
+            slug: t.info.slug, template: dl.data, values: pages[i], filename,
+            // 그림이 하나뿐인 양식만 그 그림을 직인으로 교체 (로고 등 다른 그림 보호)
+            seal: seal && ins.images.length === 1 ? { target: ins.images[0].path, image: seal } : null,
+          });
+          files.push({ name: filename, blob: r.blob });
+        }
+      }
+      if (!files.length) {
+        throw new Error(`만들 장부가 없습니다: ${skipped.join(", ")}. 초기 세팅 5단계에서 장부 양식을 등록하세요.`);
+      }
+      if (files.length === 1) downloadBlob(files[0].blob, files[0].name);
+      else {
+        const { default: JSZip } = await import("jszip");
+        const zip = new JSZip();
+        files.forEach((f) => zip.file(f.name, f.blob));
+        downloadBlob(await zip.generateAsync({ type: "blob" }), `${daycare}_${month}_장부.zip`);
+      }
+      setMsg({ kind: "ok", text: `HWPX 장부 ${files.length}개 생성${skipped.length ? ` · 건너뜀: ${skipped.join(", ")}` : ""}` });
+    } catch (e) {
+      const m = e instanceof LedgerTemplateError ? e.message : (e as Error).message;
+      setMsg({ kind: "error", text: m });
+    }
+    setBusy(false);
+  }
+
   function exportCsv(cat: LedgerCategory | "all") {
     const list = cat === "all" ? rows : rows.filter((r) => (r.ledger_category ?? "other") === cat);
     const label = cat === "all" ? "전체" : LEDGER_LABEL[cat];
@@ -130,7 +196,9 @@ function Ledger() {
           <b>{tab === "all" ? "전체" : LEDGER_LABEL[tab]} {visible.length}건 · {won(visible.reduce((s, r) => s + r.amount, 0))}</b>
           <div className="spacer" />
           <button className="btn ghost sm" disabled={busy} onClick={reclassifyOthers}>기타 품목 AI 재분류</button>
-          <button className="btn ghost sm" onClick={() => exportCsv(tab)}>CSV(엑셀) 받기</button>
+          <button className="btn ghost sm" onClick={() => void exportXlsx(tab)}>엑셀(.xlsx)</button>
+          <button className="btn ghost sm" disabled={busy || tab === "other"} onClick={() => void exportHwpx(tab)}>{tab === "all" ? "4대 장부 HWPX" : "장부 HWPX"}</button>
+          <button className="btn ghost sm" onClick={() => exportCsv(tab)}>CSV</button>
           <button className="btn ghost sm" onClick={() => window.print()}>인쇄</button>
         </div>
         <div style={{ overflowX: "auto" }}>
