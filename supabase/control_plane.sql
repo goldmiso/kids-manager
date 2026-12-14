@@ -40,3 +40,7 @@ $$;
 -- 브라우저(anon key)에서는 절대 읽을 수 없도록 RLS를 켜고 정책을 만들지 않습니다.
 alter table public.daycare_licenses enable row level security;
 revoke all on table public.daycare_licenses from anon, authenticated;
+-- 서버(service_role)만 읽고 쓸 수 있게 명시적으로 권한 부여
+-- (최근 Supabase 새 프로젝트는 public 테이블 권한을 자동으로 주지 않음)
+grant usage on schema public to service_role;
+grant select, insert, update, delete on table public.daycare_licenses to service_role;
