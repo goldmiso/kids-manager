@@ -131,7 +131,9 @@ async function extract() {
     apiKey = p?.[0]?.gemini_api_key || undefined;
   } catch { /* 키 없이 키워드 분류만 */ }
 
-  const r = await extractOrders(cfg.appUrl, { slug: cfg.slug, blocks: result.blocks, apiKey });
+  let accessToken;
+  try { await rest.ensureFresh(); accessToken = rest.session?.access_token; } catch { /* 토큰 없이 진행 */ }
+  const r = await extractOrders(cfg.appUrl, { slug: cfg.slug, blocks: result.blocks, apiKey, accessToken });
   if (!r.records.length) throw new Error(r.warnings?.[0] || "인식된 상품이 없습니다.");
   msg(r.warnings?.length ? "info" : "ok", `${r.records.length}개 품목 인식 (${result.mode === "cards" ? "주문 카드" : "페이지 전체"} 기준)${r.warnings?.length ? " · " + r.warnings.join(" / ") : ""}`);
   viewPreview(r.records.map((x) => ({ ...x, checked: true })));

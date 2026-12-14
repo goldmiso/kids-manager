@@ -8,7 +8,7 @@ import { daysUntil, summarizeBilling } from "@/lib/controlPlane/billing";
 import SetupWizard from "./SetupWizard";
 
 /** 최신 tenant_init.sql 의 schema_version */
-const LATEST_SCHEMA = 3;
+const LATEST_SCHEMA = 4;
 const won = (n: number) => n.toLocaleString("ko-KR") + "원";
 type Health = { loading?: boolean; ok?: boolean; version?: number; linked?: boolean; claimed?: boolean; error?: string };
 

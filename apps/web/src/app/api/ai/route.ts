@@ -2,8 +2,8 @@
 // 원별 무료 AI 키(요청마다 전달)로 호출만 중계하고 어떤 기록도 남기지 않습니다.
 import { NextResponse, type NextRequest } from "next/server";
 import { requireActiveLicense, NO_STORE } from "@/lib/controlPlane/apiGuard";
-import { AI_PROVIDERS, type AiProvider } from "@/lib/license";
 import { AiError, generateText } from "@/lib/ai/router";
+import { SERVER_AI_DENIED, bearerToken, isTenantMember, usesServerAi } from "@/lib/controlPlane/tenantMember";
 import { OBSERVATION_SYSTEM, buildObservationPrompt } from "@/lib/ai/prompts";
 import { AUDIENCES, CARD_NEWS_SYSTEM, CardNewsParseError, buildCardNewsPrompt, parseCardNews, type Audience } from "@/lib/social/cardNews";
 
@@ -21,10 +21,8 @@ export async function POST(req: NextRequest) {
   const gate = await requireActiveLicense(typeof body.slug === "string" ? body.slug : null);
   if ("response" in gate) return gate.response;
 
-  const provider = (typeof body.provider === "string" ? body.provider : gate.license.tenant_ai_provider) as AiProvider;
-  if (!AI_PROVIDERS.includes(provider)) {
-    return NextResponse.json({ ok: false, error: "provider 는 gemini_free | groq | ollama" }, { status: 400, headers: NO_STORE });
-  }
+  // 제공자는 원 라이선스에 지정된 것만 (요청으로 바꾸면 서버의 다른 키를 쓰게 되므로)
+  const provider = gate.license.tenant_ai_provider;
   const input = (body.input ?? {}) as Record<string, unknown>;
   const str = (v: unknown, max = 4000) => (typeof v === "string" ? v.slice(0, max) : "");
 
@@ -53,13 +51,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "task 는 observation | card_news | raw" }, { status: 400, headers: NO_STORE });
   }
 
+  const apiKey = str(body.apiKey, 200).trim() || undefined;
+  if (usesServerAi(provider, apiKey) && !(await isTenantMember(gate.license, bearerToken(req.headers.get("authorization"))))) {
+    return NextResponse.json({ ok: false, error: SERVER_AI_DENIED }, { status: 401, headers: NO_STORE });
+  }
+
   try {
     const r = await generateText({
       provider,
       prompt,
       system,
-      apiKey: str(body.apiKey, 200) || undefined,
-      model: str(body.model, 80) || undefined,
+      apiKey,
       ...(body.task === "card_news" ? { json: true, temperature: 0.8 } : {}),
     });
     if (body.task === "card_news") {

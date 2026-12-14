@@ -110,3 +110,15 @@ describe("HWPX 파일 처리 (샘플 양식)", () => {
     await expect(inspectHwpx(await z.generateAsync({ type: "uint8array" }))).rejects.toBeInstanceOf(HwpxError);
   });
 });
+
+describe("압축 폭탄 방어", () => {
+  it("풀었을 때 100MB 넘는 양식은 열기 전에 거절", async () => {
+    const zip = new JSZip();
+    zip.file("mimetype", "application/hwp+zip", { compression: "STORE" });
+    zip.file("Contents/section0.xml", "<a/>");
+    zip.file("BinData/big.bin", new Uint8Array(101 * 1024 * 1024)); // 0 으로 채워져 압축하면 아주 작음
+    const data = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+    expect(data.byteLength).toBeLessThan(1024 * 1024);
+    await expect(inspectHwpx(data)).rejects.toThrow(/너무 큽니다/);
+  }, 30_000);
+});

@@ -435,11 +435,11 @@ function StepTemplates({ setMsg, next }: StepProps) {
 // ───────── 6. AI 설정 (Google Gemini 연동 도우미) ─────────
 type KeyCheck = { ok: true; text: string } | { ok: false; status: number; error: string };
 
-async function checkAiKey(slug: string, apiKey: string | undefined): Promise<KeyCheck> {
+async function checkAiKey(slug: string, apiKey: string | undefined, token: string | undefined): Promise<KeyCheck> {
   try {
     const res = await fetch("/api/ai", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify({ slug, task: "raw", apiKey, input: { prompt: "어린이집 선생님께 한 문장으로 따뜻한 응원 인사를 해 주세요." } }),
     });
     const j = await res.json();
@@ -450,7 +450,7 @@ async function checkAiKey(slug: string, apiKey: string | undefined): Promise<Key
 }
 
 function StepAi({ setMsg }: StepProps) {
-  const { info, profile } = useTenant();
+  const { info, profile, session } = useTenant();
   const save = useSaveProfile();
   const [key, setKey] = useState(profile?.gemini_api_key ?? "");
   const [busy, setBusy] = useState(false);
@@ -466,7 +466,7 @@ function StepAi({ setMsg }: StepProps) {
       // 키를 바꿀 때는 저장 전에 실제로 호출해 확인 (틀린 키가 저장돼 나중에 서류 작성에서 막히는 일 방지)
       if (gemini && trimmed && trimmed !== (profile?.gemini_api_key ?? "")) {
         setMsg({ kind: "info", text: "키를 확인하는 중…" });
-        const c = await checkAiKey(info.slug, trimmed);
+        const c = await checkAiKey(info.slug, trimmed, session?.access_token);
         if (!c.ok && c.status !== 429) {
           setMsg({ kind: "error", text: `저장하지 않았습니다 — ${c.error}` });
           setBusy(false);
@@ -508,7 +508,7 @@ function StepAi({ setMsg }: StepProps) {
         <button className="btn" disabled={busy} onClick={() => void onSave()}>{gemini ? "확인 후 저장" : "저장"}</button>
         <button className="btn ghost" disabled={busy} onClick={async () => {
           setBusy(true); setSample(null);
-          const c = await checkAiKey(info.slug, trimmed || undefined);
+          const c = await checkAiKey(info.slug, trimmed || undefined, session?.access_token);
           setBusy(false);
           if (c.ok) setSample(c.text);
           else setMsg({ kind: "error", text: `AI 테스트 실패: ${c.error}` });

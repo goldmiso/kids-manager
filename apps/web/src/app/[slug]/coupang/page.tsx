@@ -81,7 +81,7 @@ function Ledger() {
     try {
       const res = await fetch("/api/ledger/classify", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(t.session ? { authorization: `Bearer ${t.session.access_token}` } : {}) },
         body: JSON.stringify({ slug: t.info.slug, names: targets.map((r) => r.item_name), apiKey: t.profile?.gemini_api_key ?? undefined }),
       });
       const j = await res.json();
@@ -262,7 +262,7 @@ function PastePanel({ onSaved }: { onSaved: (m: Msg) => void }) {
     try {
       const res = await fetch("/api/ledger/extract", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(t.session ? { authorization: `Bearer ${t.session.access_token}` } : {}) },
         body: JSON.stringify({ slug: t.info.slug, blocks: [{ text }], apiKey: t.profile?.gemini_api_key ?? undefined }),
       });
       const j = await res.json();

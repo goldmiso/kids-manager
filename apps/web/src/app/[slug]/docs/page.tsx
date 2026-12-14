@@ -104,7 +104,7 @@ export default function DocsPage() {
     try {
       const res = await fetch("/api/ai", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(t.session ? { authorization: `Bearer ${t.session.access_token}` } : {}) },
         body: JSON.stringify({
           slug: t.info.slug,
           task: "observation",

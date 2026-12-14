@@ -25,10 +25,11 @@ export async function lookupLicense(appUrl, licenseKey, fetchImpl = fetch) {
   return readJson(res);
 }
 
-export async function extractOrders(appUrl, { slug, blocks, apiKey }, fetchImpl = fetch) {
+/** accessToken: 원 로그인 토큰 — 원 키가 없을 때 서버 AI 를 쓰려면 구성원 확인에 필요 */
+export async function extractOrders(appUrl, { slug, blocks, apiKey, accessToken }, fetchImpl = fetch) {
   const res = await fetchImpl(`${appUrl}/api/ledger/extract`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}) },
     body: JSON.stringify({ slug, blocks, apiKey: apiKey || undefined }),
   });
   return readJson(res);

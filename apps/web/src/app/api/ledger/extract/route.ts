@@ -5,7 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requireActiveLicense, NO_STORE } from "@/lib/controlPlane/apiGuard";
 import { parseCoupangBlocks, type OrderBlock } from "@/lib/ledger/coupangParser";
 import { classifyItems } from "@/lib/ledger/pipeline";
-import { AI_PROVIDERS, type AiProvider } from "@/lib/license";
+import { bearerToken, isTenantMember, usesServerAi } from "@/lib/controlPlane/tenantMember";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,18 +33,17 @@ export async function POST(req: NextRequest) {
   if (blocks.length === 0) return NextResponse.json({ ok: false, error: "blocks 가 비어 있습니다." }, { status: 400, headers: NO_STORE });
 
   const parsed = parseCoupangBlocks(blocks);
-  const provider = (AI_PROVIDERS as string[]).includes(String(body.provider)) ? (body.provider as AiProvider) : gate.license.tenant_ai_provider;
-  const cls = await classifyItems(parsed.items.map((i) => i.item_name), {
-    useAi: body.useAi !== false,
-    provider,
-    apiKey: typeof body.apiKey === "string" ? body.apiKey.slice(0, 200) : undefined,
-  });
+  const provider = gate.license.tenant_ai_provider;
+  const apiKey = typeof body.apiKey === "string" ? body.apiKey.slice(0, 200).trim() || undefined : undefined;
+  // 서버 AI 자원은 원 구성원만 — 아니면 키워드 분류만
+  const aiAllowed = !usesServerAi(provider, apiKey) || (await isTenantMember(gate.license, bearerToken(req.headers.get("authorization"))));
+  const cls = await classifyItems(parsed.items.map((i) => i.item_name), { useAi: body.useAi !== false && aiAllowed, provider, apiKey });
 
   const records = parsed.items.map((it, i) => ({
     ...it,
     ledger_category: cls.results[i].category,
     classified_by: cls.results[i].source,
   }));
-  const warnings = [...parsed.warnings, ...(cls.warning ? [cls.warning] : [])];
+  const warnings = [...parsed.warnings, ...(cls.warning ? [cls.warning] : []), ...(body.useAi !== false && !aiAllowed ? ["서버 AI 는 원 로그인 후에만 쓸 수 있어 키워드로만 분류했습니다."] : [])];
   return NextResponse.json({ ok: true, records, aiUsed: cls.aiUsed, warnings }, { headers: NO_STORE });
 }

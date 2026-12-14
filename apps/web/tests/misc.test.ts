@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import { parseStaffCsv, parseCsv } from "@/lib/csv";
 import { THEMES, pickThemeForColor } from "@/lib/themes";
-import { createAdminToken, verifyAdminPassword, verifyAdminToken } from "@/lib/adminAuth";
+import { LoginLimiter, adminConfigError, createAdminToken, verifyAdminPassword, verifyAdminToken } from "@/lib/adminAuth";
 import { looksLikeServiceRole, parseLicenseInput, parseLicensePatch } from "@/lib/controlPlane/adminInput";
 import { FileLicenseStore, DuplicateError } from "@/lib/controlPlane/store";
 import { mkdtempSync } from "node:fs";
@@ -58,6 +58,24 @@ describe("관리자 인증", () => {
     expect(await verifyAdminToken(`${Number(exp) + 999999}.${sig}`, now)).toBe(false);
     process.env.ADMIN_PASSWORD = "changed";
     expect(await verifyAdminToken(tok, now)).toBe(false);
+  });
+  it("짧은 비밀번호는 설정 오류로 로그인 차단", () => {
+    expect(adminConfigError()).toMatch(/12자 이상/);
+    process.env.ADMIN_PASSWORD = "long-enough-pass";
+    expect(adminConfigError()).toBeNull();
+    delete process.env.ADMIN_PASSWORD;
+    expect(adminConfigError()).toMatch(/설정되지 않았습니다/);
+  });
+  it("IP 별 실패 제한: 10분에 5번, 성공하면 초기화, 시간이 지나면 풀림", () => {
+    const l = new LoginLimiter(5, 600_000);
+    for (let i = 0; i < 4; i++) l.fail("1.1.1.1", 1000 + i);
+    expect(l.blocked("1.1.1.1", 2000)).toBe(false);
+    l.fail("1.1.1.1", 2000);
+    expect(l.blocked("1.1.1.1", 2001)).toBe(true);
+    expect(l.blocked("2.2.2.2", 2001)).toBe(false);
+    expect(l.blocked("1.1.1.1", 1000 + 600_001)).toBe(false);
+    l.fail("3.3.3.3", 0); l.reset("3.3.3.3");
+    expect(l.blocked("3.3.3.3", 1)).toBe(false);
   });
 });
 

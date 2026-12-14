@@ -100,7 +100,7 @@ describe("tenant_init.sql", () => {
   it("비로그인(anon)은 업무 테이블 접근 불가, 설정 상태만 조회 가능", async () => {
     await expect(as(db, null, null, "select * from daycare_profile")).rejects.toThrow(/permission denied/);
     const s = await as(db, null, null, "select public.km_setup_state() as s");
-    expect(s.rows[0]).toEqual({ s: { schema_version: 3, director_claimed: false, director_linked: false } });
+    expect(s.rows[0]).toEqual({ s: { schema_version: 4, director_claimed: false, director_linked: false } });
   });
 
   it("원장 최초 등록 → 구성원만 읽기/쓰기, 외부인 차단", async () => {
@@ -238,7 +238,7 @@ describe("tenant_init.sql · 설치 마법사의 원장 사전 등록", () => {
     await db.query("insert into staff_members (name, role, email) values ('김원장','director','director@x.com')");
 
     expect((await as(db, null, null, "select public.km_setup_state() as s")).rows[0])
-      .toEqual({ s: { schema_version: 3, director_claimed: true, director_linked: false } });
+      .toEqual({ s: { schema_version: 4, director_claimed: true, director_linked: false } });
     // 주소를 먼저 알게 된 외부인이 원장 자리를 가로챌 수 없음
     await expect(as(db, U3, "outsider@x.com", "select public.km_claim_director('해커')")).rejects.toThrow(/already claimed/);
     expect((await as(db, U3, "outsider@x.com", "select public.km_link_my_staff() as id")).rows[0]).toEqual({ id: null });
@@ -247,6 +247,48 @@ describe("tenant_init.sql · 설치 마법사의 원장 사전 등록", () => {
     expect((link.rows[0] as { id: string | null }).id).not.toBeNull();
     expect((await as(db, U1, "director@x.com", "select public.km_is_director() as d")).rows[0]).toEqual({ d: true });
     expect((await as(db, null, null, "select public.km_setup_state() as s")).rows[0])
-      .toEqual({ s: { schema_version: 3, director_claimed: true, director_linked: true } });
+      .toEqual({ s: { schema_version: 4, director_claimed: true, director_linked: true } });
+  });
+});
+
+describe("tenant_init.sql · 교사 권한 상승 방지", () => {
+  async function setup() {
+    const db = new PGlite();
+    await db.exec(SUPABASE_STUB);
+    await db.exec(TENANT);
+    await db.query("insert into auth.users values ($1,'director@x.com'),($2,'teacher@x.com')", [U1, U2]);
+    await as(db, U1, "director@x.com", "select public.km_claim_director('김원장')");
+    await as(db, U1, "director@x.com", "insert into staff_members (name, role, email) values ('이교사','teacher','teacher@x.com')");
+    await as(db, U2, "teacher@x.com", "select public.km_link_my_staff()");
+    return db;
+  }
+
+  it("교사는 자기·남의 역할을 바꾸거나 구성원을 추가/삭제할 수 없음", async () => {
+    const db = await setup();
+    // RLS 로 막힌 UPDATE/DELETE 는 오류 없이 0행 — 결과로 확인
+    await as(db, U2, "teacher@x.com", "update staff_members set role='director' where user_id=$1", [U2]);
+    await expect(as(db, U2, "teacher@x.com", "insert into staff_members (name, role, email) values ('가짜','director','x@x.com')")).rejects.toThrow();
+    await as(db, U2, "teacher@x.com", "update staff_members set user_id=null where role='director'");
+    await as(db, U2, "teacher@x.com", "delete from staff_members where role='director'");
+    expect((await db.query("select role, user_id is not null as linked from staff_members order by role")).rows)
+      .toEqual([{ role: "director", linked: true }, { role: "teacher", linked: true }]);
+    expect((await as(db, U2, "teacher@x.com", "select public.km_is_director() as d")).rows[0]).toEqual({ d: false });
+    // 명단 읽기는 가능 (관찰일지 담임 표시 등)
+    expect((await as(db, U2, "teacher@x.com", "select count(*)::int as n from staff_members")).rows[0]).toEqual({ n: 2 });
+  });
+
+  it("교사는 원 정보(AI 키 포함)·서류 양식을 바꿀 수 없고, 원장은 가능", async () => {
+    const db = await setup();
+    await as(db, U1, "director@x.com", "insert into daycare_profile (name) values ('하늘')");
+    await as(db, U2, "teacher@x.com", "update daycare_profile set gemini_api_key='evil'");
+    expect((await db.query("select gemini_api_key from daycare_profile")).rows).toEqual([{ gemini_api_key: null }]);
+    await expect(as(db, U2, "teacher@x.com", "insert into doc_templates (doc_type,title,file_url) values ('book','x','y')")).rejects.toThrow();
+    await expect(as(db, U2, "teacher@x.com", "insert into storage.objects (bucket_id, name) values ('daycare-assets','branding/seal.png')")).rejects.toThrow();
+    await as(db, U1, "director@x.com", "insert into storage.objects (bucket_id, name) values ('daycare-assets','branding/seal.png')");
+    expect((await as(db, U2, "teacher@x.com", "select name from storage.objects")).rows).toEqual([{ name: "branding/seal.png" }]);
+    await as(db, U1, "director@x.com", "update daycare_profile set gemini_api_key='AIza'");
+    expect((await db.query("select gemini_api_key from daycare_profile")).rows).toEqual([{ gemini_api_key: "AIza" }]);
+    await as(db, U1, "director@x.com", "update staff_members set assigned_class='햇살반' where email='teacher@x.com'");
+    expect((await as(db, U2, "teacher@x.com", "select name from daycare_profile")).rows).toEqual([{ name: "하늘" }]);
   });
 });

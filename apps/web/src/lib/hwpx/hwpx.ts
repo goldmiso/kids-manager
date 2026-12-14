@@ -112,12 +112,22 @@ export function replaceInXml(
   return { xml: out, count };
 }
 
+const MAX_ENTRIES = 2000;
+const MAX_UNCOMPRESSED = 100 * 1024 * 1024;
+
 async function loadHwpx(data: ArrayBuffer | Uint8Array): Promise<JSZip> {
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(data);
   } catch {
     throw new HwpxError("HWPX(zip) 파일을 열 수 없습니다. 한글에서 '.hwpx' 형식으로 저장했는지 확인하세요.");
+  }
+  // 압축 폭탄 방어: 풀었을 때 크기·파일 수 제한 (중앙 디렉터리의 선언 크기 기준)
+  const entries = Object.values(zip.files);
+  const declared = entries.reduce(
+    (n, f) => n + Number((f as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0), 0);
+  if (entries.length > MAX_ENTRIES || declared > MAX_UNCOMPRESSED) {
+    throw new HwpxError("양식 파일이 너무 큽니다 (압축을 푼 크기 100MB · 파일 2000개 이하).");
   }
   const mt = zip.file("mimetype");
   const mime = mt ? (await mt.async("string")).trim() : "";

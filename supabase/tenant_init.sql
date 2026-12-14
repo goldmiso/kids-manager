@@ -217,7 +217,7 @@ security definer
 set search_path = public
 as $$
   select jsonb_build_object(
-    'schema_version', 3,
+    'schema_version', 4,
     'director_claimed', exists (
       select 1 from public.staff_members where user_id is not null or role = 'director'
     ),
@@ -237,6 +237,9 @@ grant execute on function public.km_setup_state() to anon, authenticated;
 
 -- ---------------------------------------------------------------------
 -- RLS: 이 원 구성원만 접근
+--   업무 데이터(장부·관찰일지·카드뉴스): 구성원 누구나 읽기/쓰기 (카드뉴스 승인은 별도 가드)
+--   원 설정(원 정보·AI 키·구성원 명단·서류 양식·로고/직인 파일): 구성원은 읽기만, 쓰기는 원장·원감만
+--   → 교사가 자기 역할을 원장으로 바꾸거나 원 AI 키·직인을 바꾸는 권한 상승을 막습니다.
 -- ---------------------------------------------------------------------
 do $$
 declare
@@ -248,9 +251,20 @@ begin
   ] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists km_members_all on public.%I', t);
-    execute format(
-      'create policy km_members_all on public.%I for all to authenticated '
-      'using (public.km_is_member()) with check (public.km_is_member())', t);
+    execute format('drop policy if exists km_members_read on public.%I', t);
+    execute format('drop policy if exists km_directors_write on public.%I', t);
+    if t in ('daycare_profile', 'staff_members', 'doc_templates') then
+      execute format(
+        'create policy km_members_read on public.%I for select to authenticated '
+        'using (public.km_is_member())', t);
+      execute format(
+        'create policy km_directors_write on public.%I for all to authenticated '
+        'using (public.km_is_director()) with check (public.km_is_director())', t);
+    else
+      execute format(
+        'create policy km_members_all on public.%I for all to authenticated '
+        'using (public.km_is_member()) with check (public.km_is_member())', t);
+    end if;
     execute format('revoke all on table public.%I from anon', t);
     execute format('grant select, insert, update, delete on table public.%I to authenticated', t);
   end loop;
@@ -258,17 +272,22 @@ end
 $$;
 
 -- ---------------------------------------------------------------------
--- Storage: 로고·직인·HWPX 양식 (비공개 버킷)
+-- Storage: 로고·직인·HWPX 양식 (비공개 버킷) — 구성원 읽기, 원장·원감 쓰기
 -- ---------------------------------------------------------------------
 insert into storage.buckets (id, name, public)
 values ('daycare-assets', 'daycare-assets', false)
 on conflict (id) do nothing;
 
 drop policy if exists km_assets_members_all on storage.objects;
-create policy km_assets_members_all on storage.objects
+drop policy if exists km_assets_members_read on storage.objects;
+drop policy if exists km_assets_directors_write on storage.objects;
+create policy km_assets_members_read on storage.objects
+  for select to authenticated
+  using (bucket_id = 'daycare-assets' and public.km_is_member());
+create policy km_assets_directors_write on storage.objects
   for all to authenticated
-  using (bucket_id = 'daycare-assets' and public.km_is_member())
-  with check (bucket_id = 'daycare-assets' and public.km_is_member());
+  using (bucket_id = 'daycare-assets' and public.km_is_director())
+  with check (bucket_id = 'daycare-assets' and public.km_is_director());
 
 -- =====================================================================
 -- [Phase 3] 카드뉴스 · 인스타 승인/예약 게시

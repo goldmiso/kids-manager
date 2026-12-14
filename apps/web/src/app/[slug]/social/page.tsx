@@ -290,7 +290,7 @@ function Editor({ initial, brand, isDirector, onSaved, onNew, onDownload, setMsg
     try {
       const res = await fetch("/api/ai", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(t.session ? { authorization: `Bearer ${t.session.access_token}` } : {}) },
         body: JSON.stringify({ slug: t.info.slug, task: "card_news", apiKey: t.profile?.gemini_api_key ?? undefined, input: ai }),
       });
       const j = await res.json();

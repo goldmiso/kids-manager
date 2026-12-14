@@ -34,7 +34,7 @@ Control Plane 환경변수(`CONTROL_PLANE_SUPABASE_URL`, `CONTROL_PLANE_SERVICE_
 ## 운영 세팅
 
 1. **중앙 DB**: 대표님 Supabase 프로젝트 → SQL Editor 에서 `supabase/control_plane.sql` 실행.
-2. **Vercel**: Root Directory = `apps/web`, 환경변수 `CONTROL_PLANE_SUPABASE_URL`, `CONTROL_PLANE_SERVICE_ROLE_KEY`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`, `CRON_SECRET`(인스타 자동 게시용, 32자 이상 랜덤).
+2. **Vercel**: Root Directory = `apps/web`, 환경변수 `CONTROL_PLANE_SUPABASE_URL`, `CONTROL_PLANE_SERVICE_ROLE_KEY`, `ADMIN_PASSWORD`(12자 이상), `ADMIN_SESSION_SECRET`, `CRON_SECRET`(인스타 자동 게시용, 32자 이상 랜덤).
    `apps/web/vercel.json` 의 크론이 매일 12:00 UTC(밤 9시 KST)에 `/api/social/cron` 을 호출합니다 (Hobby 플랜은 그 시각대 안에서 실행).
 3. **새 원 추가 — 원클릭** (`/admin` › **원클릭 새 원 세팅**, 원당 약 3분):
    1. 원장님 구글 계정으로 Supabase 가입 → Account › Access Tokens 에서 토큰(`sbp_…`) 발급
@@ -56,6 +56,10 @@ Control Plane 환경변수(`CONTROL_PLANE_SUPABASE_URL`, `CONTROL_PLANE_SERVICE_
 - `/{slug}` 접속 → 서버가 Control Plane 에서 라이선스 판정 → `suspended` 이거나 `expires_at < 오늘(KST)` 이면 *"서비스 이용 기간이 만료되었습니다. 관리자에게 문의하세요."* 로 차단, 접속정보 미전달.
 - 허용 시 그 원의 URL/anon key 로 브라우저에서 Supabase 클라이언트를 만들어 **원 DB 와 직접** 로그인·읽기·쓰기 (세션 저장 키를 원별로 분리).
 - 원 DB 는 RLS 로 **`staff_members.user_id` 에 연결된 구성원만** 접근 가능 (anon key 가 공개돼도 데이터 보호).
+  - 장부·관찰일지·카드뉴스는 구성원 누구나 쓰고, **원 정보(AI 키)·구성원 명단·서류 양식·로고/직인 파일은 원장·원감만** 바꿀 수 있습니다 (교사 권한 상승 방지, 원 DB v4).
+  - v3 이하 원 DB 는 `/admin` › 전체 DB 점검 › **업데이트** 로 최신 SQL 을 다시 적용하세요 (데이터 유지, 여러 번 실행해도 안전).
+- `/api/ai`·장부 분류는 요청에 원 키를 담으면 그 키로, 아니면 **원 로그인 구성원일 때만** 서버 키(env)·Ollama 를 씁니다. AI 제공자는 라이선스에 지정된 것만 사용.
+- `/admin` 로그인: `ADMIN_PASSWORD` 12자 이상 필수, IP 당 10분에 5회 실패 시 10분 차단(인스턴스별 최선 노력). HWPX 양식은 풀었을 때 100MB 이하만 처리.
 - `/api/hwpx`, `/api/ai` 는 유효 라이선스 slug 를 요구하며, 요청을 메모리에서만 처리하고 아무것도 기록하지 않습니다.
 
 ## HWPX 양식 만들기
