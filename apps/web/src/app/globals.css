@@ -13,7 +13,7 @@
   --font: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.55; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
 a { color: var(--primary); text-decoration: none; }
 a:hover { text-decoration: underline; }
 h1, h2, h3 { line-height: 1.25; margin: 0 0 .5em; letter-spacing: -0.01em; }
@@ -46,7 +46,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .btn.ghost { background: #fff; color: var(--ink); border-color: var(--line); }
 .btn.danger { background: var(--danger); }
 .btn.sm { padding: 5px 10px; font-size: .84rem; border-radius: 8px; }
-.badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .78rem; font-weight: 700; background: #eef0f3; color: var(--muted); }
+.badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .78rem; font-weight: 700; background: #eef0f3; color: var(--muted); white-space: nowrap; }
 .badge.active { background: #e3f5ea; color: var(--ok); }
 .badge.trial { background: #fff4d6; color: #9a6b00; }
 .badge.suspended, .badge.expired { background: #fde8ea; color: var(--danger); }
@@ -58,7 +58,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .small { font-size: .84rem; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: .9rem; }
-th { color: var(--muted); font-weight: 600; font-size: .8rem; }
+th { color: var(--muted); font-weight: 600; font-size: .8rem; white-space: nowrap; }
 .mono { font-family: ui-monospace, Consolas, monospace; font-size: .82rem; word-break: break-all; }
 .steps { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 18px; }
 .steps button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .86rem; cursor: pointer; color: var(--muted); }

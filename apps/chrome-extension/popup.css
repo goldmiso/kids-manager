@@ -1,5 +1,5 @@
 * { box-sizing: border-box; }
-body { margin: 0; width: 460px; font: 13px/1.5 "Pretendard", "Malgun Gothic", system-ui, sans-serif; color: #1d2230; }
+body { margin: 0; width: 460px; font: 13px/1.5 "Pretendard", "Malgun Gothic", system-ui, sans-serif; color: #1d2230; word-break: keep-all; overflow-wrap: anywhere; }
 header { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid #e4e7ec; }
 header .muted { margin-left: auto; font-size: 12px; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: #2167c6; display: inline-block; }

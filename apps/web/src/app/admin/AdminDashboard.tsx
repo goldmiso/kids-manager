@@ -364,7 +364,7 @@ export default function AdminDashboard(props: {
                         <button className="btn ghost sm" onClick={() => navigator.clipboard.writeText(l.license_key).then(() => setMsg({ kind: "ok", text: "라이선스 키를 복사했습니다." }))}>복사</button>
                       </td>
                       <td><span className={`badge ${st}`}>{STATUS_LABEL[st]}</span></td>
-                      <td className="small">{l.expires_at ?? "무기한"}</td>
+                      <td className="small" style={{ whiteSpace: "nowrap" }}>{l.expires_at ?? "무기한"}</td>
                       <td className="small">
                         {won(l.monthly_fee ?? 0)}
                         <div className="muted">{l.last_paid_at ? `입금 ${l.last_paid_at}` : "입금 기록 없음"}</div>
