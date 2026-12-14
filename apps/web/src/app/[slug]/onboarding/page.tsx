@@ -1,5 +1,6 @@
 "use client";
 // 모듈 A: 6단계 원별 초기 세팅 위저드 — 모든 데이터는 이 원의 Supabase 에 직접 저장됩니다.
+import { koError } from "@/lib/koError";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import AuthGate from "@/components/AuthGate";
@@ -81,14 +82,14 @@ function useSaveProfile() {
     const r = profile
       ? await client.from("daycare_profile").update(row).eq("id", profile.id)
       : await client.from("daycare_profile").insert({ name: patch.name ?? "", ...row });
-    if (r.error) throw new Error(r.error.message);
+    if (r.error) throw new Error(koError(r.error));
     await refresh();
   };
 }
 
 async function uploadAsset(client: ReturnType<typeof useTenant>["client"], path: string, file: File) {
   const r = await client.storage.from(TENANT_BUCKET).upload(path, file, { upsert: true, contentType: file.type || undefined });
-  if (r.error) throw new Error(`파일 업로드 실패: ${r.error.message}`);
+  if (r.error) throw new Error(`파일 업로드 실패: ${koError(r.error)}`);
   return r.data.path;
 }
 
@@ -124,7 +125,7 @@ function StepBasic({ setMsg, next }: StepProps) {
         await save(Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() || null])) as Partial<DaycareProfile>);
         setMsg({ kind: "ok", text: "기본정보를 저장했습니다." });
         next?.();
-      } catch (err) { setMsg({ kind: "error", text: (err as Error).message }); }
+      } catch (err) { setMsg({ kind: "error", text: koError(err) }); }
       setBusy(false);
     }}>
       <h2>1. 기본정보</h2>
@@ -223,7 +224,7 @@ function StepLogo({ setMsg, next }: StepProps) {
           await save(patch);
           setMsg({ kind: "ok", text: "로고와 테마를 저장했습니다." });
           next?.();
-        } catch (err) { setMsg({ kind: "error", text: (err as Error).message }); }
+        } catch (err) { setMsg({ kind: "error", text: koError(err) }); }
         setBusy(false);
       }}>저장하고 다음</button>
     </div>
@@ -267,7 +268,7 @@ function StepSeal({ setMsg, next }: StepProps) {
             await save({ seal_url: await uploadAsset(client, `branding/seal.${extOf(file)}`, file) });
             setMsg({ kind: "ok", text: "직인을 저장했습니다." });
             next?.();
-          } catch (err) { setMsg({ kind: "error", text: (err as Error).message }); }
+          } catch (err) { setMsg({ kind: "error", text: koError(err) }); }
           setBusy(false);
         }}>저장하고 다음</button>
         <button className="btn ghost" onClick={next}>건너뛰기</button>
@@ -315,7 +316,7 @@ function StepStaff({ setMsg, next }: StepProps) {
             const rows = parsed.rows.filter((r) => !existing.has(`${r.name}|${r.email ?? ""}`));
             const res = rows.length ? await client.from("staff_members").insert(rows) : { error: null };
             setBusy(false);
-            if (res.error) return setMsg({ kind: "error", text: res.error.message });
+            if (res.error) return setMsg({ kind: "error", text: koError(res.error) });
             setMsg({ kind: "ok", text: `${rows.length}명 등록 (중복 ${parsed.rows.length - rows.length}명 제외)` });
             setParsed(null);
             await load();
@@ -400,11 +401,11 @@ function StepTemplates({ setMsg, next }: StepProps) {
           const r = await client.from("doc_templates").insert({
             doc_type: docType, title: title.trim() || file.name.replace(/\.hwpx$/i, ""), file_url: path, placeholders: ins.placeholders,
           });
-          if (r.error) throw new Error(r.error.message);
+          if (r.error) throw new Error(koError(r.error));
           setMsg({ kind: "ok", text: `양식 등록 완료 · 자리표시자 ${ins.placeholders.length}개: ${ins.placeholders.join(", ")}` });
           setFile(null); setTitle("");
           await load();
-        } catch (err) { setMsg({ kind: "error", text: (err as Error).message }); }
+        } catch (err) { setMsg({ kind: "error", text: koError(err) }); }
         setBusy(false);
       }}>검사 후 등록</button>
 
@@ -481,7 +482,7 @@ function StepAi({ setMsg }: StepProps) {
         await save({ gemini_api_key: trimmed || null });
         setMsg({ kind: "ok", text: "AI 설정을 저장했습니다. 초기 세팅이 완료되었습니다!" });
       }
-    } catch (err) { setMsg({ kind: "error", text: (err as Error).message }); }
+    } catch (err) { setMsg({ kind: "error", text: koError(err) }); }
     setBusy(false);
   }
 

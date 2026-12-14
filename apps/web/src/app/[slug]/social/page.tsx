@@ -1,6 +1,7 @@
 "use client";
 // 모듈 D·E: 부모교육 카드뉴스 & 인스타 승인/예약 게시
 // 글·이미지·인스타 토큰은 모두 이 원의 Supabase 에만 저장됩니다 (content_queue / social_settings / social-public 버킷).
+import { koError } from "@/lib/koError";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AuthGate from "@/components/AuthGate";
 import { useTenant } from "@/components/TenantProvider";
@@ -43,13 +44,7 @@ type Msg = { kind: "ok" | "error" | "info"; text: string } | null;
 
 const EMPTY: CardNews = { title: "", subtitle: "", slides: [{ heading: "", body: "" }], caption: "", hashtags: [] };
 
-function friendly(e: unknown): string {
-  const m = (e as { message?: string })?.message ?? String(e);
-  if (/only directors can change approved/.test(m)) return "승인된 글은 원장·원감만 수정·삭제할 수 있습니다.";
-  if (/only directors/.test(m)) return "승인·반려는 원장·원감만 할 수 있습니다.";
-  if (/row-level security/.test(m)) return "권한이 없습니다 (원장·원감 전용).";
-  return m;
-}
+const friendly = (e: unknown) => koError(e);
 
 export default function SocialPage() {
   return (
@@ -79,7 +74,7 @@ function Social() {
     const r = await t.client.from("content_queue").select("*").order("created_at", { ascending: false }).limit(100);
     if (r.error) {
       if (["42703", "PGRST204"].includes(r.error.code ?? "") || /image_paths/.test(r.error.message)) setSchemaOld(true);
-      else setMsg({ kind: "error", text: r.error.message });
+      else setMsg({ kind: "error", text: koError(r.error) });
       return;
     }
     const data = r.data as QueueRow[];
@@ -131,7 +126,7 @@ function Social() {
     for (let i = 0; i < blobs.length; i++) {
       const p = `${row.id}/${stamp}-${String(i + 1).padStart(2, "0")}.jpg`;
       const up = await t.client.storage.from(BUCKET).upload(p, blobs[i], { contentType: "image/jpeg", upsert: true });
-      if (up.error) throw new Error(`이미지 업로드 실패: ${up.error.message}`);
+      if (up.error) throw new Error(`이미지 업로드 실패: ${koError(up.error)}`);
       paths.push(p);
     }
     const u = await t.client.from("content_queue").update({
@@ -298,7 +293,7 @@ function Editor({ initial, brand, isDirector, onSaved, onNew, onDownload, setMsg
       setCard(j.cardNews as CardNews);
       setTagText((j.cardNews as CardNews).hashtags.map((h) => `#${h}`).join(" "));
       setMsg({ kind: "ok", text: "초안을 만들었습니다. 내용을 꼭 검토·수정한 뒤 저장하세요." });
-    } catch (e) { setMsg({ kind: "error", text: (e as Error).message }); }
+    } catch (e) { setMsg({ kind: "error", text: koError(e) }); }
     setBusy(false);
   }
 

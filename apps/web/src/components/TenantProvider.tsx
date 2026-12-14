@@ -1,5 +1,6 @@
 "use client";
 // 원별 Supabase 클라이언트 + 로그인 세션 + 구성원 여부 + 원 프로필/테마 컨텍스트
+import { koError } from "@/lib/koError";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { getTenantClient, TENANT_BUCKET } from "@/lib/supabase/tenantClient";
@@ -112,7 +113,7 @@ export function TenantProvider({ info, children }: { info: PublicTenantInfo; chi
       setState("member");
     } catch (e) {
       const err = e as { message?: string };
-      setError(err.message ?? String(e));
+      setError(koError(e));
       setState("error");
     }
   }, [client, session]);

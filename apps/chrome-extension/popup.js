@@ -2,6 +2,7 @@
 import { collectCoupangOrders } from "./lib/collect.js";
 import { TenantRest } from "./lib/tenantRest.js";
 import { extractOrders, lookupLicense, normalizeAppUrl } from "./lib/appApi.js";
+import { koError } from "./lib/koError.js";
 
 const DEFAULT_APP = "https://kids-manager.vercel.app";
 const LABEL = { meal: "급간식", equipment: "비품", teaching_aid: "교구", book: "도서", other: "기타" };
@@ -28,7 +29,7 @@ const save = () => chrome.storage.local.set({ cfg });
 
 async function busy(btn, fn) {
   btn.disabled = true;
-  try { await fn(); } catch (e) { msg("error", e.message || String(e)); } finally { btn.disabled = false; }
+  try { await fn(); } catch (e) { msg("error", koError(e)); } finally { btn.disabled = false; }
 }
 
 function makeRest() {
@@ -197,7 +198,7 @@ async function route() {
         $view.replaceChildren(h("div", { class: "row" }, h("button", { class: "ghost", onclick: resetLicense }, "라이선스 다시 입력")));
         return;
       }
-      msg("error", `라이선스 서버에 연결할 수 없습니다: ${e.message}`);
+      msg("error", `라이선스 서버에 연결할 수 없습니다. (${koError(e)})`);
     }
   }
   route();

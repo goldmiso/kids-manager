@@ -1,5 +1,6 @@
 "use client";
 // 모듈 B: 쿠팡 4대 장부 — 데이터는 이 원의 Supabase purchase_records 에만 저장됩니다.
+import { koError } from "@/lib/koError";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AuthGate from "@/components/AuthGate";
 import { useTenant } from "@/components/TenantProvider";
@@ -56,7 +57,7 @@ function Ledger() {
     const { from, to } = monthRange(month);
     const r = await t.client.from("purchase_records").select("*").gte("order_date", from).lte("order_date", to)
       .order("order_date").order("order_id");
-    if (r.error) setMsg({ kind: "error", text: r.error.message });
+    if (r.error) setMsg({ kind: "error", text: koError(r.error) });
     else setRows(r.data as PurchaseRecord[]);
   }, [t.client, month]);
   useEffect(() => { void load(); }, [load]);
@@ -70,7 +71,7 @@ function Ledger() {
 
   async function setCategory(id: string, c: LedgerCategory) {
     const r = await t.client.from("purchase_records").update({ ledger_category: c, updated_by: t.member?.name ?? null }).eq("id", id);
-    if (r.error) return setMsg({ kind: "error", text: r.error.message });
+    if (r.error) return setMsg({ kind: "error", text: koError(r.error) });
     setRows((rs) => rs.map((x) => (x.id === id ? { ...x, ledger_category: c } : x)));
   }
 
@@ -92,7 +93,7 @@ function Ledger() {
         if (c && c !== "other") { await setCategory(targets[i].id, c); changed++; }
       }
       setMsg({ kind: j.warning ? "info" : "ok", text: `${targets.length}건 중 ${changed}건 재분류${j.warning ? ` · ${j.warning}` : ""}` });
-    } catch (e) { setMsg({ kind: "error", text: (e as Error).message }); }
+    } catch (e) { setMsg({ kind: "error", text: koError(e) }); }
     setBusy(false);
   }
 
@@ -154,7 +155,7 @@ function Ledger() {
       }
       setMsg({ kind: "ok", text: `HWPX 장부 ${files.length}개 생성${skipped.length ? ` · 건너뜀: ${skipped.join(", ")}` : ""}` });
     } catch (e) {
-      const m = e instanceof LedgerTemplateError ? e.message : (e as Error).message;
+      const m = e instanceof LedgerTemplateError ? e.message : koError(e);
       setMsg({ kind: "error", text: m });
     }
     setBusy(false);
@@ -223,7 +224,7 @@ function Ledger() {
                     <button className="btn ghost sm" onClick={async () => {
                       if (!confirm(`'${r.item_name}' 기록을 삭제할까요?`)) return;
                       const d = await t.client.from("purchase_records").delete().eq("id", r.id);
-                      if (d.error) setMsg({ kind: "error", text: d.error.message }); else void load();
+                      if (d.error) setMsg({ kind: "error", text: koError(d.error) }); else void load();
                     }}>삭제</button>
                   </td>
                 </tr>
@@ -269,7 +270,7 @@ function PastePanel({ onSaved }: { onSaved: (m: Msg) => void }) {
       if (!j.ok) throw new Error(j.error);
       setDrafts((j.records as Omit<Draft, "checked">[]).map((r) => ({ ...r, checked: true })));
       setWarnings(j.warnings ?? []);
-    } catch (e) { setErr((e as Error).message); }
+    } catch (e) { setErr(koError(e)); }
     setBusy(false);
   }
 
@@ -334,7 +335,7 @@ function DraftTable({ drafts, setDrafts, warnings, onCancel, onSaved }: {
           }));
           const r = await t.client.from("purchase_records").upsert(rows, { onConflict: "order_id,item_name", ignoreDuplicates: true }).select("id");
           setBusy(false);
-          if (r.error) return onSaved({ kind: "error", text: r.error.message });
+          if (r.error) return onSaved({ kind: "error", text: koError(r.error) });
           const inserted = r.data?.length ?? 0;
           onSaved({ kind: "ok", text: `${inserted}건 저장 · 이미 있던 ${rows.length - inserted}건은 건너뜀` });
           onCancel();
@@ -359,7 +360,7 @@ function ManualPanel({ onSaved }: { onSaved: (m: Msg) => void }) {
         order_date: f.order_date, item_name: f.item_name.trim(), quantity: parseInt(f.quantity, 10) || 1, amount,
         ledger_category: f.ledger_category, updated_by: t.member?.name ?? null, receipt_data: { source: "manual" },
       });
-      if (r.error) return onSaved({ kind: "error", text: r.error.message });
+      if (r.error) return onSaved({ kind: "error", text: koError(r.error) });
       onSaved({ kind: "ok", text: `'${f.item_name}' 추가됨` });
       setF({ ...f, item_name: "", amount: "", quantity: "1", order_id: "" });
     }}>

@@ -1,6 +1,7 @@
 // 원 Supabase(REST) ↔ 인스타 게시 연결 — 서버 전용, 무상태
 // - 지금 게시 / 연결 확인 / 자동 게시 설정: 로그인한 원장의 JWT 로 원 DB 에 접근 (RLS·승인 가드 그대로 적용)
 // - 매일 밤 자동 게시(크론): 원별 파생 키로 km_social_claim_due / km_social_report RPC 만 호출
+import { koError } from "@/lib/koError";
 import type { DaycareLicense } from "@/lib/license";
 import { InstagramError, checkInstagram, publicImageUrl, publishToInstagram } from "./instagram";
 import { cronKeyFor, sha256Hex } from "./cronKey";
@@ -41,7 +42,7 @@ function rest(t: Tenant, bearer: string | null, f: FetchLike) {
     if (!res.ok) {
       const e = (j ?? {}) as { message?: string; code?: string };
       if (res.status === 401) throw new TenantRestError("로그인이 만료되었습니다. 다시 로그인하세요.", 401, e.code);
-      throw new TenantRestError(e.message ?? `원 DB 오류 (HTTP ${res.status})`, res.status >= 500 ? 502 : 400, e.code);
+      throw new TenantRestError(koError(e, `원 DB 오류 (HTTP ${res.status})`), res.status >= 500 ? 502 : 400, e.code);
     }
     return j as T;
   };

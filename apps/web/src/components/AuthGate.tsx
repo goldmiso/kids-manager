@@ -1,5 +1,6 @@
 "use client";
 // 원 Supabase Auth 로그인 / 원장 최초 등록 / 구성원 확인
+import { koError } from "@/lib/koError";
 import { useState } from "react";
 import { useTenant } from "./TenantProvider";
 
@@ -62,7 +63,7 @@ function SignIn() {
           ? await client.auth.signInWithPassword({ email, password })
           : await client.auth.signUp({ email, password, options: { emailRedirectTo: window.location.href } });
         setBusy(false);
-        if (r.error) setMsg({ kind: "error", text: r.error.message });
+        if (r.error) setMsg({ kind: "error", text: koError(r.error) });
         else if (mode === "up" && !r.data.session) setMsg({ kind: "ok", text: "확인 메일을 보냈습니다. 메일의 링크를 누른 뒤 로그인하세요." });
       }}
     >
@@ -103,7 +104,7 @@ function ClaimDirector() {
       </div>
       <button className="btn" disabled={!name.trim()} onClick={async () => {
         const r = await client.rpc("km_claim_director", { p_name: name.trim() });
-        if (r.error) setErr(r.error.message);
+        if (r.error) setErr(koError(r.error));
         else await refresh();
       }}>원장으로 등록</button>
     </div>

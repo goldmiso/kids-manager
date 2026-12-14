@@ -1,6 +1,7 @@
 "use client";
 // 모듈 C: 교사 관찰일지 HWPX 생성 (테스트 페이지 겸용)
 // 키워드 → 무료 AI 초안 → 원 양식 .hwpx 에 텍스트·직인 치환 → 브라우저로 바로 다운로드
+import { koError } from "@/lib/koError";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useTenant } from "@/components/TenantProvider";
@@ -70,7 +71,7 @@ export default function DocsPage() {
     } catch (e) {
       setInspect(null);
       setTemplate(null);
-      setMsg({ kind: "error", text: (e as Error).message });
+      setMsg({ kind: "error", text: koError(e) });
     }
     setBusy(false);
   }
@@ -89,7 +90,7 @@ export default function DocsPage() {
     const row = templates.find((x) => x.id === templateId);
     if (!row) return;
     t.client.storage.from(TENANT_BUCKET).download(row.file_url).then(({ data, error }) => {
-      if (error || !data) setMsg({ kind: "error", text: `양식 다운로드 실패: ${error?.message}` });
+      if (error || !data) setMsg({ kind: "error", text: `양식 다운로드 실패: ${koError(error)}` });
       else void loadTemplate(data, row.title);
     });
   }, [templateId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -128,7 +129,7 @@ export default function DocsPage() {
       }
       setMsg({ kind: "ok", text: `AI 초안 생성 완료 (${j.provider} · ${j.model})${isMember ? " · 관찰일지 초안을 원 DB에 저장했습니다." : ""}` });
     } catch (e) {
-      setMsg({ kind: "error", text: (e as Error).message });
+      setMsg({ kind: "error", text: koError(e) });
     }
     setBusy(false);
   }
@@ -157,7 +158,7 @@ export default function DocsPage() {
         text: `다운로드 완료 · ${r.replaced}곳 치환${seal ? " · 직인 교체" : ""}${r.missing.length ? ` · 문서에 없는 키: ${r.missing.join(", ")}` : ""}`,
       });
     } catch (e) {
-      setMsg({ kind: "error", text: (e as Error).message });
+      setMsg({ kind: "error", text: koError(e) });
     }
     setBusy(false);
   }

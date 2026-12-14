@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { collectCoupangOrders } from "../lib/collect.js";
 import { TenantRest } from "../lib/tenantRest.js";
 import { normalizeAppUrl, lookupLicense } from "../lib/appApi.js";
+import { koError } from "../lib/koError.js";
 
 // 쿠팡 주문목록 구조를 단순화한 예시 (실제 클래스명은 수시로 바뀌므로 사용하지 않음)
 const ORDER_PAGE = `
@@ -124,5 +125,15 @@ describe("manifest.json", () => {
     expect(m.manifest_version).toBe(3);
     expect(m.permissions.sort()).toEqual(["activeTab", "scripting", "storage"]);
     expect(m.content_scripts).toBeUndefined(); // 상시 주입 없음 — 사용자가 누를 때만 실행
+  });
+});
+
+describe("koError (확장 오류 한국어)", () => {
+  it("인증·권한·네트워크·한국어", () => {
+    expect(koError(new Error("Invalid login credentials"))).toBe("이메일 또는 비밀번호가 맞지 않습니다.");
+    expect(koError(Object.assign(new Error("new row violates row-level security policy"), { code: "42501" }))).toContain("권한이 없습니다");
+    expect(koError(new TypeError("Failed to fetch"))).toContain("인터넷 연결");
+    expect(koError(new Error("쿠팡 주문목록 탭에서 실행하세요."))).toBe("쿠팡 주문목록 탭에서 실행하세요.");
+    expect(koError(new Error("odd"))).toBe("처리 중 오류가 발생했습니다. (odd)");
   });
 });
