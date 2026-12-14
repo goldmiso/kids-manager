@@ -278,16 +278,16 @@ export default function AdminDashboard(props: {
               <div className="grid cols-2">
                 <div className="field">
                   <label>원 이름</label>
-                  <input type="text" required value={form.daycare_name} onChange={set("daycare_name")} placeholder="하늘어린이집" />
+                  <input type="text" required value={form.daycare_name} onChange={set("daycare_name")} placeholder="초록나라어린이집" />
                 </div>
                 <div className="field">
                   <label>접속 주소 slug</label>
-                  <input type="text" required value={form.slug} onChange={set("slug")} placeholder="hanul" pattern="[a-z0-9][a-z0-9-]{1,39}" />
+                  <input type="text" required value={form.slug} onChange={set("slug")} placeholder="gckh" pattern="[a-z0-9][a-z0-9-]{1,39}" />
                 </div>
                 <div className="field">
                   <label>라이선스 키</label>
                   <div className="row" style={{ flexWrap: "nowrap" }}>
-                    <input type="text" required value={form.license_key} onChange={set("license_key")} placeholder="KM-HANUL-2026-XXXX" />
+                    <input type="text" required value={form.license_key} onChange={set("license_key")} placeholder="KM-GCKH-2026-XXXX" />
                     <button type="button" className="btn ghost sm" onClick={() => setForm({ ...form, license_key: suggestLicenseKey(form.slug || "daycare") })}>
                       자동생성
                     </button>

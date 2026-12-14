@@ -10,9 +10,9 @@
 
 create table if not exists public.daycare_licenses (
   id uuid primary key default gen_random_uuid(),
-  slug text unique not null,           -- 접속 주소 (예: hanul)
+  slug text unique not null,           -- 접속 주소 (예: gckh)
   daycare_name text not null,          -- 원 이름 (관리 식별용)
-  license_key text unique not null,    -- 원별 고유 라이선스/연동 코드 (예: KM-HANUL-2026)
+  license_key text unique not null,    -- 원별 고유 라이선스/연동 코드 (예: KM-GCKH-2026)
   status text default 'active' check (status in ('trial', 'active', 'suspended')),
   expires_at date,                     -- 구독 만료일 (null = 무기한)
   -- 해당 원의 독립 인프라 연결 정보 (원장님 소유의 무료 Supabase)

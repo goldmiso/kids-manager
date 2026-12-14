@@ -134,15 +134,15 @@ describe("인스타 게시 (Graph API)", () => {
 
 describe("자동 게시 키", () => {
   it("원마다 다르고, 같은 비밀이면 항상 같음", () => {
-    const a = cronKeyFor("hanul", "s".repeat(32));
-    expect(a).toBe(cronKeyFor("hanul", "s".repeat(32)));
+    const a = cronKeyFor("gckh", "s".repeat(32));
+    expect(a).toBe(cronKeyFor("gckh", "s".repeat(32)));
     expect(a).not.toBe(cronKeyFor("sky", "s".repeat(32)));
-    expect(a).not.toBe(cronKeyFor("hanul", "t".repeat(32)));
+    expect(a).not.toBe(cronKeyFor("gckh", "t".repeat(32)));
     expect(sha256Hex("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   });
 });
 
-const TENANT = { slug: "hanul", tenant_supabase_url: "https://t.supabase.co", tenant_supabase_anon_key: "ANON" };
+const TENANT = { slug: "gckh", tenant_supabase_url: "https://t.supabase.co", tenant_supabase_anon_key: "ANON" };
 const SECRET = "x".repeat(32);
 
 describe("원 DB 연동 (REST)", () => {
@@ -162,10 +162,10 @@ describe("원 DB 연동 (REST)", () => {
       return { mediaId: "M1" };
     });
     const r = await runTenantAutoPublish(TENANT, SECRET, f as unknown as typeof fetch, publish as never);
-    expect(r).toEqual({ slug: "hanul", posted: 1, failed: 1 });
+    expect(r).toEqual({ slug: "gckh", posted: 1, failed: 1 });
 
     const claimBody = JSON.parse(String(f.mock.calls[0][1]!.body));
-    expect(claimBody).toEqual({ p_key: cronKeyFor("hanul", SECRET) });
+    expect(claimBody).toEqual({ p_key: cronKeyFor("gckh", SECRET) });
     expect((f.mock.calls[0][1]!.headers as Record<string, string>).authorization).toBe("Bearer ANON");
     expect(publish.mock.calls[0][0]).toMatchObject({
       igUserId: "1784", accessToken: "IGT", caption: "본문\n\n#육아",
@@ -179,9 +179,9 @@ describe("원 DB 연동 (REST)", () => {
 
   it("크론: 자동 게시 꺼짐(null) / 구버전 DB 는 건너뜀", async () => {
     expect(await runTenantAutoPublish(TENANT, SECRET, (async () => json(200, null)) as unknown as typeof fetch))
-      .toEqual({ slug: "hanul", posted: 0, failed: 0, skipped: "not_enabled" });
+      .toEqual({ slug: "gckh", posted: 0, failed: 0, skipped: "not_enabled" });
     expect(await runTenantAutoPublish(TENANT, SECRET, (async () => json(404, { code: "PGRST202", message: "no fn" })) as unknown as typeof fetch))
-      .toEqual({ slug: "hanul", posted: 0, failed: 0, skipped: "old_schema" });
+      .toEqual({ slug: "gckh", posted: 0, failed: 0, skipped: "old_schema" });
   });
 
   it("지금 게시: 원장 JWT 로 설정 조회 → 승인 건 잡기 → 게시 → posted 기록", async () => {
@@ -243,8 +243,8 @@ describe("원 DB 연동 (REST)", () => {
     const [url, init] = f.mock.calls[0];
     expect(String(url)).toBe("https://t.supabase.co/rest/v1/social_settings?on_conflict=id");
     const body = JSON.parse(String(init!.body));
-    expect(body.cron_key_hash).toBe(sha256Hex(cronKeyFor("hanul", SECRET)));
-    expect(JSON.stringify(body)).not.toContain(cronKeyFor("hanul", SECRET));
+    expect(body.cron_key_hash).toBe(sha256Hex(cronKeyFor("gckh", SECRET)));
+    expect(JSON.stringify(body)).not.toContain(cronKeyFor("gckh", SECRET));
     expect((init!.headers as Record<string, string>).prefer).toContain("merge-duplicates");
     await expect(setAutoPublish(TENANT, "JWT", true, SECRET, (async () => json(201, [])) as unknown as typeof fetch))
       .rejects.toMatchObject({ status: 403 });

@@ -1,4 +1,4 @@
-// GET /api/license?slug=hanul   (웹 앱)
+// GET /api/license?slug=gckh   (웹 앱)
 // GET /api/license?key=KM-...   (Phase 2 크롬 확장)
 // Control Plane 에서 상태를 확인하고, 활성 상태일 때만 그 원의 Supabase URL/anon key 를 반환합니다.
 import { NextResponse, type NextRequest } from "next/server";

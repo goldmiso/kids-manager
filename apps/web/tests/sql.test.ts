@@ -59,7 +59,7 @@ describe("control_plane.sql", () => {
     expect(tables.rows.map((r) => r.table_name)).toEqual(["daycare_licenses"]);
 
     await db.query(`insert into daycare_licenses (slug, daycare_name, license_key, tenant_supabase_url, tenant_supabase_anon_key)
-      values ('hanul','하늘','KM-HANUL-2026','https://a.supabase.co','anon')`);
+      values ('gckh','초록나라','KM-GCKH-2026','https://a.supabase.co','anon')`);
     const row = await db.query<{ status: string; tenant_ai_provider: string }>("select status, tenant_ai_provider from daycare_licenses");
     expect(row.rows[0]).toEqual({ status: "active", tenant_ai_provider: "gemini_free" });
 
@@ -111,9 +111,9 @@ describe("tenant_init.sql", () => {
     await as(db, U1, "director@x.com", "select public.km_claim_director('김원장')");
     await expect(as(db, U3, "outsider@x.com", "select public.km_claim_director('해커')")).rejects.toThrow(/already claimed/);
 
-    await as(db, U1, "director@x.com", "insert into daycare_profile (name) values ('하늘어린이집')");
+    await as(db, U1, "director@x.com", "insert into daycare_profile (name) values ('초록나라어린이집')");
     await as(db, U1, "director@x.com", "insert into staff_members (name, role, email) values ('이교사','teacher','Teacher@X.com')");
-    expect((await as(db, U1, "director@x.com", "select name from daycare_profile")).rows).toEqual([{ name: "하늘어린이집" }]);
+    expect((await as(db, U1, "director@x.com", "select name from daycare_profile")).rows).toEqual([{ name: "초록나라어린이집" }]);
 
     // 외부인: 0행 / 쓰기 거부
     expect((await as(db, U3, "outsider@x.com", "select * from daycare_profile")).rows).toHaveLength(0);
@@ -128,7 +128,7 @@ describe("tenant_init.sql", () => {
     const link = await as(db, U2, "teacher@x.com", "select public.km_link_my_staff() as id");
     expect(link.rows[0]).toHaveProperty("id");
     expect((link.rows[0] as { id: string | null }).id).not.toBeNull();
-    expect((await as(db, U2, "teacher@x.com", "select name from daycare_profile")).rows).toEqual([{ name: "하늘어린이집" }]);
+    expect((await as(db, U2, "teacher@x.com", "select name from daycare_profile")).rows).toEqual([{ name: "초록나라어린이집" }]);
     await as(db, U2, "teacher@x.com", "insert into observation_logs (child_name, keywords) values ('김하늘','블록')");
     expect((await db.query("select count(*)::int as n from observation_logs")).rows[0]).toEqual({ n: 1 });
   });
@@ -279,7 +279,7 @@ describe("tenant_init.sql · 교사 권한 상승 방지", () => {
 
   it("교사는 원 정보(AI 키 포함)·서류 양식을 바꿀 수 없고, 원장은 가능", async () => {
     const db = await setup();
-    await as(db, U1, "director@x.com", "insert into daycare_profile (name) values ('하늘')");
+    await as(db, U1, "director@x.com", "insert into daycare_profile (name) values ('초록나라')");
     await as(db, U2, "teacher@x.com", "update daycare_profile set gemini_api_key='evil'");
     expect((await db.query("select gemini_api_key from daycare_profile")).rows).toEqual([{ gemini_api_key: null }]);
     await expect(as(db, U2, "teacher@x.com", "insert into doc_templates (doc_type,title,file_url) values ('book','x','y')")).rejects.toThrow();
@@ -289,6 +289,6 @@ describe("tenant_init.sql · 교사 권한 상승 방지", () => {
     await as(db, U1, "director@x.com", "update daycare_profile set gemini_api_key='AIza'");
     expect((await db.query("select gemini_api_key from daycare_profile")).rows).toEqual([{ gemini_api_key: "AIza" }]);
     await as(db, U1, "director@x.com", "update staff_members set assigned_class='햇살반' where email='teacher@x.com'");
-    expect((await as(db, U2, "teacher@x.com", "select name from daycare_profile")).rows).toEqual([{ name: "하늘" }]);
+    expect((await as(db, U2, "teacher@x.com", "select name from daycare_profile")).rows).toEqual([{ name: "초록나라" }]);
   });
 });

@@ -109,7 +109,7 @@ describe("TenantRest (원 Supabase REST)", () => {
 
 describe("앱 API", () => {
   it("앱 주소 정규화 (https 강제, localhost 허용)", () => {
-    expect(normalizeAppUrl("https://kids-manager.vercel.app/hanul")).toBe("https://kids-manager.vercel.app");
+    expect(normalizeAppUrl("https://kids-manager.vercel.app/gckh")).toBe("https://kids-manager.vercel.app");
     expect(normalizeAppUrl("http://localhost:3000")).toBe("http://localhost:3000");
     expect(() => normalizeAppUrl("http://evil.com")).toThrow();
   });

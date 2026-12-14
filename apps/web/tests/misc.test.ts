@@ -81,7 +81,7 @@ describe("관리자 인증", () => {
 
 describe("어드민 입력 검증", () => {
   const ok = {
-    slug: "hanul", daycare_name: "하늘어린이집", license_key: "KM-HANUL-2026", status: "active", expires_at: "2027-01-01",
+    slug: "gckh", daycare_name: "초록나라어린이집", license_key: "KM-GCKH-2026", status: "active", expires_at: "2027-01-01",
     tenant_supabase_url: "https://abcd.supabase.co/", tenant_supabase_anon_key: "sb_publishable_abcdefghijklmnopqrstuvwxyz", tenant_ai_provider: "gemini_free",
   };
   it("정상 입력 정규화", () => {
@@ -109,11 +109,11 @@ describe("FileLicenseStore (로컬 개발용)", () => {
   it("CRUD + 중복 방지", async () => {
     const s = new FileLicenseStore(path.join(mkdtempSync(path.join(tmpdir(), "km-")), "cp.json"));
     const input = {
-      slug: "hanul", daycare_name: "하늘", license_key: "KM-H-1", status: "active" as const, expires_at: null,
+      slug: "gckh", daycare_name: "초록나라", license_key: "KM-H-1", status: "active" as const, expires_at: null,
       tenant_supabase_url: "https://a.supabase.co", tenant_supabase_anon_key: "k", tenant_ai_provider: "gemini_free" as const,
     };
     const a = await s.create(input);
-    expect((await s.getBySlug("hanul"))?.id).toBe(a.id);
+    expect((await s.getBySlug("gckh"))?.id).toBe(a.id);
     expect((await s.getByKey("KM-H-1"))?.id).toBe(a.id);
     await expect(s.create({ ...input, license_key: "other" })).rejects.toBeInstanceOf(DuplicateError);
     expect((await s.update(a.id, { status: "suspended" })).status).toBe("suspended");

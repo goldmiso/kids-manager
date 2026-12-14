@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { evaluateLicense, extendExpiry, todayKst, validateSlug, validateTenantUrl, type DaycareLicense } from "@/lib/license";
 
 const base: DaycareLicense = {
-  id: "1", slug: "hanul", daycare_name: "하늘어린이집", license_key: "KM-HANUL-2026",
+  id: "1", slug: "gckh", daycare_name: "초록나라어린이집", license_key: "KM-GCKH-2026",
   status: "active", expires_at: "2026-12-31", tenant_supabase_url: "https://a.supabase.co",
   tenant_supabase_anon_key: "anon", tenant_ai_provider: "gemini_free", created_at: "",
 };
@@ -38,7 +38,7 @@ describe("extendExpiry", () => {
 
 describe("validators", () => {
   it("slug", () => {
-    expect(validateSlug("hanul")).toBeNull();
+    expect(validateSlug("gckh")).toBeNull();
     expect(validateSlug("sky-2")).toBeNull();
     expect(validateSlug("Hanul")).not.toBeNull();
     expect(validateSlug("admin")).not.toBeNull();

@@ -173,8 +173,8 @@ export default function SetupWizard({ onDone, onClose }: { onDone: (l: DaycareLi
             </select>
           </div>
         </div>
-        <div className="field"><label>원 이름</label><input type="text" value={f.daycare_name} onChange={set("daycare_name")} placeholder="하늘어린이집" /></div>
-        <div className="field"><label>접속 주소 slug</label><input type="text" value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value.toLowerCase() })} placeholder="hanul" /></div>
+        <div className="field"><label>원 이름</label><input type="text" value={f.daycare_name} onChange={set("daycare_name")} placeholder="초록나라어린이집" /></div>
+        <div className="field"><label>접속 주소 slug</label><input type="text" value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value.toLowerCase() })} placeholder="gckh" /></div>
         <div className="field"><label>원장 이름</label><input type="text" value={f.directorName} onChange={set("directorName")} placeholder="김원장" /></div>
         <div className="field"><label>원장 이메일 (권장 — 이 이메일 가입자만 원장이 됨)</label><input type="email" value={f.directorEmail} onChange={set("directorEmail")} placeholder="director@example.com" /></div>
         <div className="field"><label>월 요금 (원)</label><input type="text" inputMode="numeric" value={f.monthly_fee} onChange={set("monthly_fee")} placeholder="0" /></div>

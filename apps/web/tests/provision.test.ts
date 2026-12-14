@@ -26,8 +26,8 @@ describe("Supabase 관리 API (설치 마법사)", () => {
   });
 
   it("조직 목록: slug 사용, 토큰은 Bearer 헤더", async () => {
-    const f = vi.fn(async () => json(200, [{ id: "old", slug: "org-1", name: "하늘" }]));
-    expect(await listOrganizations(PAT, f as unknown as typeof fetch)).toEqual([{ slug: "org-1", name: "하늘" }]);
+    const f = vi.fn(async () => json(200, [{ id: "old", slug: "org-1", name: "초록나라" }]));
+    expect(await listOrganizations(PAT, f as unknown as typeof fetch)).toEqual([{ slug: "org-1", name: "초록나라" }]);
     const [url, init] = (f.mock.calls[0] as unknown as [string, RequestInit]);
     expect(url).toBe("https://api.supabase.com/v1/organizations");
     expect((init.headers as Record<string, string>).authorization).toBe(`Bearer ${PAT}`);
@@ -35,12 +35,12 @@ describe("Supabase 관리 API (설치 마법사)", () => {
 
   it("프로젝트 생성 본문: organization_slug + region_selection (deprecated 필드 미사용)", async () => {
     const f = vi.fn(async (_u: string, _i?: RequestInit) => json(201, { ref: REF, status: "COMING_UP" }));
-    const r = await createProject(PAT, { organizationSlug: "org-1", name: "kids-manager-hanul", region: "ap-northeast-2", dbPass: "pw", siteUrl: "https://app/hanul" }, f as unknown as typeof fetch);
+    const r = await createProject(PAT, { organizationSlug: "org-1", name: "kids-manager-gckh", region: "ap-northeast-2", dbPass: "pw", siteUrl: "https://app/gckh" }, f as unknown as typeof fetch);
     expect(r).toEqual({ ref: REF, status: "COMING_UP" });
     const body = JSON.parse(String(f.mock.calls[0][1]!.body));
     expect(body).toEqual({
-      name: "kids-manager-hanul", organization_slug: "org-1", db_pass: "pw",
-      region_selection: { type: "specific", code: "ap-northeast-2" }, auth_site_url: "https://app/hanul",
+      name: "kids-manager-gckh", organization_slug: "org-1", db_pass: "pw",
+      region_selection: { type: "specific", code: "ap-northeast-2" }, auth_site_url: "https://app/gckh",
     });
     await expect(createProject(PAT, { organizationSlug: "org-1", name: "x", region: "mars-1" as never, dbPass: "p" }, f as unknown as typeof fetch))
       .rejects.toMatchObject({ status: 400 });
@@ -67,9 +67,9 @@ describe("Supabase 관리 API (설치 마법사)", () => {
     await runSql(PAT, REF, "select 1", ["a"], f as unknown as typeof fetch);
     expect(String(f.mock.calls[0][0])).toBe(`https://api.supabase.com/v1/projects/${REF}/database/query`);
     expect(JSON.parse(String(f.mock.calls[0][1]!.body))).toEqual({ query: "select 1", parameters: ["a"] });
-    await configureAuth(PAT, REF, "https://app.example/hanul", "https://app.example", f as unknown as typeof fetch);
+    await configureAuth(PAT, REF, "https://app.example/gckh", "https://app.example", f as unknown as typeof fetch);
     expect(f.mock.calls[1][1]!.method).toBe("PATCH");
-    expect(JSON.parse(String(f.mock.calls[1][1]!.body))).toEqual({ site_url: "https://app.example/hanul", uri_allow_list: "https://app.example/**" });
+    expect(JSON.parse(String(f.mock.calls[1][1]!.body))).toEqual({ site_url: "https://app.example/gckh", uri_allow_list: "https://app.example/**" });
   });
 
   it("오류 메시지: 401 토큰, 402 요금제, 429", async () => {
@@ -146,7 +146,7 @@ describe("월 과금 요약", () => {
     expect(parseLicensePatch({ last_paid_at: "12/1" }, false).error).toContain("입금일");
     expect(parseLicensePatch({ billing_memo: "  " }, false).value).toEqual({ billing_memo: null });
     const full = parseLicenseInput({
-      slug: "hanul", daycare_name: "하늘", license_key: "KM-HANUL-1", tenant_supabase_url: "https://a.supabase.co",
+      slug: "gckh", daycare_name: "초록나라", license_key: "KM-GCKH-1", tenant_supabase_url: "https://a.supabase.co",
       tenant_supabase_anon_key: "x".repeat(30),
     });
     expect(full.error).toBeUndefined();

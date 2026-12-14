@@ -115,8 +115,8 @@ describe("장부 CSV", () => {
     const csv = ledgerToCsv([
       { order_date: "2026-12-03", order_id: "B", item_name: "=HYPERLINK(\"x\")", quantity: 2, amount: 5980, ledger_category: "meal" },
       { order_date: "2026-12-01", order_id: "A", item_name: "바나나, 1kg", quantity: 1, amount: 4490, ledger_category: "meal" },
-    ], "하늘어린이집 2026-12 급간식 장부");
-    expect(csv.startsWith("﻿하늘어린이집 2026-12 급간식 장부\r\n")).toBe(true);
+    ], "초록나라어린이집 2026-12 급간식 장부");
+    expect(csv.startsWith("﻿초록나라어린이집 2026-12 급간식 장부\r\n")).toBe(true);
     const lines = csv.trim().split("\r\n");
     expect(lines[2]).toBe('1,2026-12-01,급간식,"바나나, 1kg",1,4490,A');
     expect(lines[3]).toContain(`"'=HYPERLINK(""x"")"`);

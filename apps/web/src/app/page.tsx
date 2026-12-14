@@ -8,7 +8,7 @@ export default function Home() {
   return (
     <main className="container narrow" style={{ paddingTop: 80 }}>
       <h1>kids-manager</h1>
-      <p className="muted">어린이집 전용 주소로 접속하세요. (예: /hanul)</p>
+      <p className="muted">어린이집 전용 주소로 접속하세요. (예: /gckh)</p>
       <form
         className="card"
         onSubmit={(e) => {
@@ -19,7 +19,7 @@ export default function Home() {
       >
         <div className="field">
           <label htmlFor="slug">어린이집 주소</label>
-          <input id="slug" type="text" placeholder="hanul" value={slug} onChange={(e) => setSlug(e.target.value)} />
+          <input id="slug" type="text" placeholder="gckh" value={slug} onChange={(e) => setSlug(e.target.value)} />
         </div>
         <button className="btn" type="submit">접속하기</button>
       </form>

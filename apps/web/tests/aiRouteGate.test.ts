@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const license = {
-  slug: "hanul",
+  slug: "gckh",
   tenant_supabase_url: "https://tenant.example.co",
   tenant_supabase_anon_key: "anon",
   tenant_ai_provider: "gemini" as const,
@@ -43,7 +43,7 @@ const req = (url: string, body: unknown, token?: string) =>
     body: JSON.stringify(body),
     headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
   });
-const obs = { slug: "hanul", task: "observation", input: { childName: "민준", keywords: "블록 놀이" } };
+const obs = { slug: "gckh", task: "observation", input: { childName: "민준", keywords: "블록 놀이" } };
 
 describe("/api/ai 서버 키 보호", () => {
   it("로그인 없이 원 키도 없으면 401, AI 호출 안 함", async () => {
@@ -83,7 +83,7 @@ describe("/api/ai 서버 키 보호", () => {
 describe("/api/ledger/classify 서버 키 보호", () => {
   it("비구성원은 키워드 분류로 낮추고 경고", async () => {
     const { POST } = await import("@/app/api/ledger/classify/route");
-    const res = await POST(req("http://x/api/ledger/classify", { slug: "hanul", names: ["물티슈"] }));
+    const res = await POST(req("http://x/api/ledger/classify", { slug: "gckh", names: ["물티슈"] }));
     expect(res.status).toBe(200);
     expect(classifyItems.mock.calls[0][1]).toMatchObject({ useAi: false });
     expect((await res.json()).warning).toContain("키워드로만");
@@ -91,7 +91,7 @@ describe("/api/ledger/classify 서버 키 보호", () => {
 
   it("구성원은 AI 분류", async () => {
     const { POST } = await import("@/app/api/ledger/classify/route");
-    const res = await POST(req("http://x/api/ledger/classify", { slug: "hanul", names: ["물티슈"] }, JWT));
+    const res = await POST(req("http://x/api/ledger/classify", { slug: "gckh", names: ["물티슈"] }, JWT));
     expect(classifyItems.mock.calls[0][1]).toMatchObject({ useAi: true });
     expect((await res.json()).warning).toBeUndefined();
   });

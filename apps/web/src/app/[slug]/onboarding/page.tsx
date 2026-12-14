@@ -130,7 +130,7 @@ function StepBasic({ setMsg, next }: StepProps) {
     }}>
       <h2>1. 기본정보</h2>
       <div className="grid cols-2">
-        {field("name", "원 이름 *", "하늘어린이집")}
+        {field("name", "원 이름 *", "초록나라어린이집")}
         {field("director_name", "원장 성함")}
         {field("license_number", "인가번호")}
         {field("business_number", "사업자(고유)번호", "000-00-00000")}

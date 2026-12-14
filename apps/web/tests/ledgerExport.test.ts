@@ -10,7 +10,7 @@ const row = (i: number, o: Partial<LedgerRow> = {}): LedgerRow => ({
   order_date: `2026-12-${String((i % 28) + 1).padStart(2, "0")}`, order_id: `O${String(i).padStart(3, "0")}`,
   item_name: `우유 ${i}`, quantity: 2, amount: 3000 * i, ledger_category: "meal", ...o,
 });
-const META = { daycareName: "하늘어린이집", directorName: "김원장", category: "meal" as const, period: "2026-12", today: "2026-12-31" };
+const META = { daycareName: "초록나라어린이집", directorName: "김원장", category: "meal" as const, period: "2026-12", today: "2026-12-31" };
 
 describe("장부 HWPX 값 만들기", () => {
   it("행 수 = 가장 큰 행 번호, 머리 키 무시", () => {
@@ -22,7 +22,7 @@ describe("장부 HWPX 값 만들기", () => {
     const ph = ["원명", "장부명", "기간", "합계", "쪽합계", "쪽", "총쪽", ...[1, 2, 3].flatMap((n) => [`번호${n}`, `품명${n}`, `수량${n}`, `단가${n}`, `금액${n}`])];
     const pages = buildLedgerPages([row(1), row(2), row(3), row(4)], META, ph);
     expect(pages).toHaveLength(2);
-    expect(pages[0]).toMatchObject({ 원명: "하늘어린이집", 장부명: "급간식", 기간: "2026년 12월", 합계: "30,000", 쪽합계: "18,000", 쪽: "1", 총쪽: "2", 번호1: "1", 품명3: "우유 3", 단가1: "1,500" });
+    expect(pages[0]).toMatchObject({ 원명: "초록나라어린이집", 장부명: "급간식", 기간: "2026년 12월", 합계: "30,000", 쪽합계: "18,000", 쪽: "1", 총쪽: "2", 번호1: "1", 품명3: "우유 3", 단가1: "1,500" });
     expect(pages[1]).toMatchObject({ 번호1: "4", 품명1: "우유 4", 금액1: "12,000", 쪽합계: "12,000", 쪽: "2", 번호2: "", 품명3: "" });
     // 양식에 없는 키(작성일, 구입처1 …)는 넣지 않음
     expect(pages[0]).not.toHaveProperty("작성일");
@@ -57,7 +57,7 @@ describe("장부 HWPX 값 만들기", () => {
     }
     const first = await (await JSZip.loadAsync((await fillHwpx(tpl, pages[0])).data)).file("Contents/section0.xml")!.async("string");
     expect(first).toContain("A&amp;B &lt;특가&gt;");
-    expect(first).toContain("하늘어린이집 급간식 대장 (2026년 12월)");
+    expect(first).toContain("초록나라어린이집 급간식 대장 (2026년 12월)");
   });
 });
 
@@ -72,7 +72,7 @@ describe("엑셀(.xlsx)", () => {
 
   it("전체 탭: 전체 + 품목 있는 장부별 시트, 숫자는 숫자 셀, 문자열은 inlineStr(수식 아님)", async () => {
     const rows = [row(1), row(2, { ledger_category: "book", item_name: "=HYPERLINK(\"x\")" }), row(3, { ledger_category: null })];
-    const sheets = ledgerWorkbook(rows, "하늘 2026-12");
+    const sheets = ledgerWorkbook(rows, "초록나라 2026-12");
     expect(sheets.map((s) => s.name)).toEqual(["전체", "급간식", "도서", "기타"]);
     const zip = await JSZip.loadAsync(await buildXlsx(sheets));
     expect(zip.file("[Content_Types].xml")).toBeTruthy();

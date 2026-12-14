@@ -44,7 +44,7 @@ function makeRest() {
 // ───────── ① 라이선스 키 ─────────
 function viewSetup() {
   const app = h("input", { type: "url", value: cfg.appUrl || DEFAULT_APP });
-  const key = h("input", { type: "text", placeholder: "KM-HANUL-2026-XXXX", value: cfg.licenseKey || "" });
+  const key = h("input", { type: "text", placeholder: "KM-GCKH-2026-XXXX", value: cfg.licenseKey || "" });
   const btn = h("button", {}, "확인");
   btn.addEventListener("click", () => busy(btn, async () => {
     const appUrl = normalizeAppUrl(app.value);
