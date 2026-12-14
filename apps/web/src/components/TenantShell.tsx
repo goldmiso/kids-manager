@@ -15,6 +15,7 @@ export default function TenantShell({ children }: { children: React.ReactNode })
   const { info, profile, logoUrl, session, client, member } = useTenant();
   const pathname = usePathname();
   const base = `/${info.slug}`;
+  const canSetup = member?.role === "director" || member?.role === "vice_director";
   const soon = info.expiresAt ? daysLeft(info.expiresAt) : null;
 
   return (
@@ -31,7 +32,7 @@ export default function TenantShell({ children }: { children: React.ReactNode })
           {profile?.name ?? info.daycareName}
         </Link>
         <nav className="row" style={{ gap: 4 }}>
-          {NAV.map(([p, label]) => {
+          {NAV.filter(([p]) => p !== "onboarding" || canSetup).map(([p, label]) => {
             const href = p ? `${base}/${p}` : base;
             const on = pathname === href;
             return (
