@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { AiError, generateText } from "@/lib/ai/router";
+import { AiError, generateText, geminiError, looksLikeGeminiKey } from "@/lib/ai/router";
 import { buildObservationPrompt } from "@/lib/ai/prompts";
 
 function mockFetch(status: number, body: unknown) {
@@ -57,5 +57,23 @@ describe("AI 라우터", () => {
     expect(p).toContain("아동: 김하늘");
     expect(p).toContain("반: 햇살반");
     expect(p).toContain("블록, 양보");
+  });
+});
+
+describe("Gemini 연동 도우미", () => {
+  it("잘못된 키 → 401 + 알아듣기 쉬운 안내, 한도 초과 → 429", async () => {
+    const bad = mockFetch(400, { error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT" } });
+    await expect(generateText({ provider: "gemini_free", prompt: "p", apiKey: "AIzaX" }, bad as unknown as typeof fetch))
+      .rejects.toMatchObject({ status: 401, message: expect.stringContaining("키가 올바르지 않거나") });
+    expect(geminiError(429, "quota").status).toBe(429);
+    expect(geminiError(403, "PERMISSION_DENIED").status).toBe(401);
+    expect(geminiError(500, "boom")).toMatchObject({ status: 502, message: "Gemini 오류(500): boom" });
+  });
+
+  it("키 형식 확인", () => {
+    expect(looksLikeGeminiKey("AIza" + "a".repeat(35))).toBe(true);
+    expect(looksLikeGeminiKey(" AIza" + "B_-9".repeat(8) + "abc ")).toBe(true);
+    expect(looksLikeGeminiKey("AIza123")).toBe(false);
+    expect(looksLikeGeminiKey("sk-" + "a".repeat(36))).toBe(false);
   });
 });

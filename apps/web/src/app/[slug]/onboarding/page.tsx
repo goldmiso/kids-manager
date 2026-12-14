@@ -6,6 +6,7 @@ import AuthGate from "@/components/AuthGate";
 import { useTenant, type DaycareProfile, type StaffMember } from "@/components/TenantProvider";
 import { TENANT_BUCKET } from "@/lib/supabase/tenantClient";
 import { THEMES, getTheme, pickThemeForColor, rgbToHex, rgbToHsl } from "@/lib/themes";
+import { looksLikeGeminiKey } from "@/lib/ai/router";
 import { STAFF_CSV_EXAMPLE, parseStaffCsv, type StaffRow } from "@/lib/csv";
 import { inspectTemplate } from "@/lib/hwpx/client";
 
@@ -431,46 +432,86 @@ function StepTemplates({ setMsg, next }: StepProps) {
   );
 }
 
-// ───────── 6. AI 설정 ─────────
+// ───────── 6. AI 설정 (Google Gemini 연동 도우미) ─────────
+type KeyCheck = { ok: true; text: string } | { ok: false; status: number; error: string };
+
+async function checkAiKey(slug: string, apiKey: string | undefined): Promise<KeyCheck> {
+  try {
+    const res = await fetch("/api/ai", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ slug, task: "raw", apiKey, input: { prompt: "어린이집 선생님께 한 문장으로 따뜻한 응원 인사를 해 주세요." } }),
+    });
+    const j = await res.json();
+    return j.ok ? { ok: true, text: `${j.text} (${j.provider} · ${j.model})` } : { ok: false, status: res.status, error: j.error };
+  } catch {
+    return { ok: false, status: 0, error: "서버에 연결하지 못했습니다." };
+  }
+}
+
 function StepAi({ setMsg }: StepProps) {
   const { info, profile } = useTenant();
   const save = useSaveProfile();
   const [key, setKey] = useState(profile?.gemini_api_key ?? "");
   const [busy, setBusy] = useState(false);
   const [sample, setSample] = useState<string | null>(null);
+  const gemini = info.aiProvider === "gemini_free";
+  const trimmed = key.trim();
+  const formatWarn = gemini && trimmed && !looksLikeGeminiKey(trimmed)
+    ? "Gemini 키는 보통 'AIza'로 시작하는 39자입니다. 복사가 덜 되었는지 확인하세요." : null;
+
+  async function onSave() {
+    setBusy(true); setSample(null);
+    try {
+      // 키를 바꿀 때는 저장 전에 실제로 호출해 확인 (틀린 키가 저장돼 나중에 서류 작성에서 막히는 일 방지)
+      if (gemini && trimmed && trimmed !== (profile?.gemini_api_key ?? "")) {
+        setMsg({ kind: "info", text: "키를 확인하는 중…" });
+        const c = await checkAiKey(info.slug, trimmed);
+        if (!c.ok && c.status !== 429) {
+          setMsg({ kind: "error", text: `저장하지 않았습니다 — ${c.error}` });
+          setBusy(false);
+          return;
+        }
+        if (c.ok) setSample(c.text);
+        await save({ gemini_api_key: trimmed });
+        setMsg(c.ok
+          ? { kind: "ok", text: "키를 확인하고 저장했습니다. 초기 세팅이 완료되었습니다!" }
+          : { kind: "info", text: "키는 저장했습니다. 지금은 무료 한도에 걸려 응답 확인을 못 했으니 잠시 뒤 '연결 테스트'를 눌러 보세요." });
+      } else {
+        await save({ gemini_api_key: trimmed || null });
+        setMsg({ kind: "ok", text: "AI 설정을 저장했습니다. 초기 세팅이 완료되었습니다!" });
+      }
+    } catch (err) { setMsg({ kind: "error", text: (err as Error).message }); }
+    setBusy(false);
+  }
 
   return (
     <div className="card">
       <h2>6. AI 설정</h2>
       <p className="small muted">
-        이 원의 AI 제공자: <b>{info.aiProvider}</b>. 기본은 원장님 명의의 <b>Gemini 무료 API 키</b>입니다 (
-        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a> 에서 무료 발급).
+        이 원의 AI 제공자: <b>{info.aiProvider}</b>. 기본은 원장님 명의의 <b>Gemini 무료 API 키</b>입니다.
         키는 이 원의 DB 에만 저장되고, AI 호출 시에만 서버를 거쳐 전달됩니다(서버 저장 없음).
       </p>
+      {gemini && (
+        <ol className="small" style={{ margin: "4px 0 12px", paddingLeft: 20, lineHeight: 1.7 }}>
+          <li>원 구글 계정으로 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio › API 키</a> 를 엽니다 (처음이면 약관 동의).</li>
+          <li><b>API 키 만들기</b>를 누르고, 프로젝트 선택이 나오면 아무 프로젝트나 고릅니다. 결제 등록은 필요 없습니다.</li>
+          <li>만들어진 <code>AIza…</code> 키를 복사해 아래에 붙여넣고 <b>확인 후 저장</b>을 누릅니다.</li>
+        </ol>
+      )}
       <div className="field">
-        <label htmlFor="gk">Gemini API 키</label>
-        <input id="gk" type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="AIza..." autoComplete="off" />
+        <label htmlFor="gk">{gemini ? "Gemini API 키" : "API 키 (선택)"}</label>
+        <input id="gk" type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={gemini ? "AIza..." : ""} autoComplete="off" />
+        {formatWarn && <div className="small" style={{ color: "#b45309", marginTop: 4 }}>{formatWarn}</div>}
       </div>
       <div className="row">
-        <button className="btn" disabled={busy} onClick={async () => {
-          setBusy(true);
-          try {
-            await save({ gemini_api_key: key.trim() || null });
-            setMsg({ kind: "ok", text: "AI 설정을 저장했습니다. 초기 세팅이 완료되었습니다!" });
-          } catch (err) { setMsg({ kind: "error", text: (err as Error).message }); }
-          setBusy(false);
-        }}>저장</button>
+        <button className="btn" disabled={busy} onClick={() => void onSave()}>{gemini ? "확인 후 저장" : "저장"}</button>
         <button className="btn ghost" disabled={busy} onClick={async () => {
           setBusy(true); setSample(null);
-          const res = await fetch("/api/ai", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ slug: info.slug, task: "raw", apiKey: key.trim() || undefined, input: { prompt: "어린이집 선생님께 한 문장으로 따뜻한 응원 인사를 해 주세요." } }),
-          });
-          const j = await res.json();
+          const c = await checkAiKey(info.slug, trimmed || undefined);
           setBusy(false);
-          if (j.ok) setSample(`${j.text} (${j.provider} · ${j.model})`);
-          else setMsg({ kind: "error", text: `AI 테스트 실패: ${j.error}` });
+          if (c.ok) setSample(c.text);
+          else setMsg({ kind: "error", text: `AI 테스트 실패: ${c.error}` });
         }}>연결 테스트</button>
         <Link className="btn ghost" href={`/${info.slug}/docs`}>관찰일지 만들러 가기 →</Link>
       </div>

@@ -49,6 +49,24 @@ async function readError(res: Response): Promise<string> {
   }
 }
 
+/** Gemini 오류를 원장님이 알아들을 수 있는 말로 (키 문제는 401 → 화면에서 저장 차단) */
+export function geminiError(status: number, msg: string): AiError {
+  if (status === 429) return new AiError(`Gemini 무료 한도를 초과했습니다. 잠시 후 다시 시도하세요. (${msg})`, 429);
+  if (/API[_ ]?KEY[_ ]?INVALID|API key not valid|API key expired/i.test(msg)) {
+    return new AiError("Gemini API 키가 올바르지 않거나 만료되었습니다. Google AI Studio 에서 키를 다시 복사해 붙여넣으세요.", 401);
+  }
+  if (status === 403) {
+    return new AiError(`이 키로는 Gemini 를 쓸 수 없습니다(권한 없음). AI Studio 에서 새 키를 만들어 보세요. (${msg})`, 401);
+  }
+  if (status === 404) return new AiError(`Gemini 모델을 찾을 수 없습니다. GEMINI_MODEL 설정을 확인하세요. (${msg})`, 502);
+  return new AiError(`Gemini 오류(${status}): ${msg}`, 502);
+}
+
+/** 형식만 대략 확인 (AI Studio 키는 'AIza' + 35자) — 확인 요청 전에 오타를 거르는 용도 */
+export function looksLikeGeminiKey(key: string): boolean {
+  return /^AIza[0-9A-Za-z_-]{35}$/.test(key.trim());
+}
+
 export async function generateText(req: AiRequest, fetchImpl: FetchLike = fetch): Promise<AiResult> {
   const prompt = req.prompt?.trim();
   if (!prompt) throw new AiError("프롬프트가 비어 있습니다.", 400);
@@ -72,13 +90,7 @@ export async function generateText(req: AiRequest, fetchImpl: FetchLike = fetch)
         }),
       },
     );
-    if (!res.ok) {
-      const msg = await readError(res);
-      throw new AiError(
-        res.status === 429 ? `Gemini 무료 한도를 초과했습니다. 잠시 후 다시 시도하세요. (${msg})` : `Gemini 오류(${res.status}): ${msg}`,
-        res.status === 429 ? 429 : 502,
-      );
-    }
+    if (!res.ok) throw geminiError(res.status, await readError(res));
     const j = await res.json();
     const text = (j?.candidates?.[0]?.content?.parts ?? [])
       .map((p: { text?: string }) => p.text ?? "")
